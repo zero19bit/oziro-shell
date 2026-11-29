@@ -27,6 +27,10 @@ FloatingWindow {
     property bool asusOutputReceived: false
     property int batteryLimitDraft: 80
     property bool batteryLimitDirty: false
+    property int manualDutyDraft: 70
+    property var manualBackups: []
+    property string manualBackupError: ""
+    readonly property var currentManualBackup: manualBackups.find(entry => entry.profile===curveProfile && entry.fan===curveFan) || null
     readonly property bool canChange: !prefs.nestedPreview && Quickshell.env("OZIRO_LOGIN_SESSION")==="1"
     readonly property bool asusBusy: asusProbe.running || asusAction.running
     readonly property string draftKey: curveProfile + "|" + curveFan
@@ -98,6 +102,8 @@ FloatingWindow {
             asusOutputReceived=true;
             if (result.action==="probe") {
                 asusState=result;
+                manualBackups=Array.isArray(result.manualBackups)?result.manualBackups:[];
+                manualBackupError=result.manualBackupError || "";
                 if (!batteryLimitDirty && Number.isInteger(result.batteryLimit)) batteryLimitDraft=result.batteryLimit;
                 asusStatus=!result.asusctlAvailable ? "asusctl is not installed"
                     : result.fanCurveSupported ? "ASUS fan-curve provider detected"
@@ -107,6 +113,9 @@ FloatingWindow {
             if (result.ok) {
                 asusStatus=result.message || "Hardware setting saved";
                 if (result.action==="apply_curve") discardCurrentDraft();
+                if (result.action==="set_manual_duty" || result.action==="restore_previous_curve") {
+                    Qt.callLater(()=>win.refreshAsus());
+                }
                 if (result.action==="set_battery_limit") {
                     batteryLimitDraft=result.batteryLimit;
                     batteryLimitDirty=false;
@@ -128,6 +137,14 @@ FloatingWindow {
     function setCurveEnabled() {
         if (!currentCurve || dirty || !canChange || asusBusy) return;
         runAsusAction(["enable-curve",curveProfile,curveFan.toLowerCase(),currentCurve.enabled?"false":"true"]);
+    }
+    function setManualDuty() {
+        if (!currentCurve || dirty || !canChange || asusBusy) return;
+        runAsusAction(["set-manual-duty",curveProfile,curveFan.toLowerCase(),String(manualDutyDraft)]);
+    }
+    function restorePreviousCurve() {
+        if (!currentManualBackup || !canChange || asusBusy) return;
+        runAsusAction(["restore-previous-curve",curveProfile,curveFan.toLowerCase()]);
     }
     function saveBatteryLimit() {
         if (!batteryLimitDirty || !canChange || asusBusy) return;
@@ -299,6 +316,44 @@ FloatingWindow {
                                 }
                             }
                             Text { Layout.fillWidth: true; color: win.prefs.muted; wrapMode: Text.WordWrap; text: win.currentCurve ? win.curveProfile+" · "+win.curveFan+" · Custom curve "+(win.currentCurve.enabled?"enabled":"disabled") : "No readable "+win.curveFan+" curve for this profile. The hardware or asusd may not expose it." }
+                            Rectangle {
+                                Layout.fillWidth: true; radius: 12; color: win.prefs.cardColor; border.color: win.prefs.outline
+                                ColumnLayout {
+                                    anchors.fill: parent; anchors.margins: 12; spacing: 8
+                                    SectionLabel { prefs: win.prefs; label: "MANUAL FIXED DUTY" }
+                                    RowLayout {
+                                        Layout.fillWidth: true; spacing: 10
+                                        Text { text: "PWM duty"; color: win.prefs.foreground }
+                                        SpinBox {
+                                            id: manualDutyBox
+                                            from: 50; to: 100; stepSize: 5; editable: true
+                                            value: win.manualDutyDraft
+                                            enabled: !!win.currentCurve && win.canChange && !win.asusBusy
+                                            onValueModified: win.manualDutyDraft=value
+                                            Accessible.name: "Fixed fan PWM duty percentage"
+                                        }
+                                        Item { Layout.fillWidth: true }
+                                        Chip {
+                                            prefs: win.prefs; label: "Apply fixed duty"
+                                            enabled: !!win.currentCurve && win.canChange && !win.asusBusy && !win.dirty
+                                            onActivated: win.setManualDuty()
+                                        }
+                                        Chip {
+                                            prefs: win.prefs; label: "Restore automatic curve"
+                                            enabled: !!win.currentManualBackup && win.canChange && !win.asusBusy
+                                            onActivated: win.restorePreviousCurve()
+                                        }
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true; wrapMode: Text.WordWrap
+                                        color: win.prefs.muted
+                                        text: win.currentManualBackup
+                                            ? "Oziro has a saved original curve for this profile and fan. Restore it to return to its previous automatic behavior."
+                                            : "Applies a constant PWM duty across the existing eight temperature points. This is not an RPM target. Original curve is backed up before applying; choose Restore to return to it."
+                                    }
+                                    Text { Layout.fillWidth: true; visible: win.manualBackupError.length>0; color: win.prefs.warning; text: win.manualBackupError; wrapMode: Text.WordWrap }
+                                }
+                            }
                             Rectangle {
                                 Layout.fillWidth: true; Layout.preferredHeight: 238; radius: 12; color: win.prefs.cardColor; border.color: win.prefs.outline
                                 Canvas {
