@@ -369,8 +369,12 @@ FloatingWindow {
                                     : "Battery charge threshold is not exposed by asusctl on this system."
                             }
                             Rectangle {
-                                Layout.fillWidth: true; radius: 12; color: win.prefs.cardColor; border.color: win.prefs.outline
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: batteryCardContent.implicitHeight + 28
+                                Layout.minimumHeight: batteryCardContent.implicitHeight + 28
+                                radius: 12; color: win.prefs.cardColor; border.color: win.prefs.outline
                                 ColumnLayout {
+                                    id: batteryCardContent
                                     anchors.fill: parent; anchors.margins: 14; spacing: 10
                                     Text { Layout.fillWidth: true; text: "Maximum charge"; color: win.prefs.foreground; font.pixelSize: 16; font.bold: true }
                                     RowLayout {
