@@ -13,10 +13,10 @@ ShellRoot {
     // Explicit user-session IPC reload, independent of the filesystem watcher.
     IpcHandler {
         target: "oziroDev"
-        function revision(): string { return "0.9.25-command.1"; }
+        function revision(): string { return "0.9.25-command.2"; }
         function reload(): void { Qt.callLater(() => Quickshell.reload(false)); }
     }
-    Component.onCompleted: console.info("Oziro runtime: 0.9.25-command.1")
+    Component.onCompleted: console.info("Oziro runtime: 0.9.25-command.2")
     property bool commandOpen: false
     function openCommandCenter() {
         if (panelOnly) return;

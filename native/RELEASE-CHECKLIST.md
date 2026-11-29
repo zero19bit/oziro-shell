@@ -45,3 +45,7 @@ See [test record](../docs/native-v2/TEST-00923.md).
 - 0.9.24: Wi-Fi manager acceptance, authorization, profile save/reuse and wrong-password behavior pending. Bluetooth, shortcut manager, full network profile editing remain open.
 
 - 0.9.25: Bluetooth discovery/pairing/connect/disconnect and notification private-bus ownership/toast/history/DND target checks pending; authenticated pairing and host-session-bus integration remain open.
+
+
+## 0.9.25-command.2 — guarded ASUS controls
+Added `asus-hardware.py` as a no-shell, no-sudo bridge to the supported `asusctl` client. Read-only probe checks `asusctl fan-curve --mod-profile` for Quiet/Balanced/Performance and `asusctl battery info`; the UI only enables controls when command output is parseable. Curve editing is per profile/fan, exactly eight points, temperatures 0–100 °C, raw PWM 0–255, non-decreasing temperature/duty. Save uses asusd D-Bus via asusctl, preserves the previous enable state, reads back and attempts rollback. Curve enable/disable is explicit. Battery threshold supports 20–100%, explicit save, read-back and rollback. Mutations require non-root independent Oziro session and are denied in nested preview. No direct EC/sysfs writes, no automatic changes, no fixed RPM. Probe self-test 14/14; hardware runtime not yet verified. FA507NVR support remains conditional on successful local asusctl probe; installed CLI alone is not evidence of support. User should run audit and probe, then test with an unchanged curve first before attempting a custom curve.
