@@ -60,28 +60,37 @@ def parse_ints(raw):
 
 
 def parse_ron_curves(output):
+    """Parse the RON tuples printed by asusctl, plus older list-style output."""
     curves = []
-    for match in re.finditer(r"\(([^()]*)\)", output, re.S):
-        body = match.group(1)
-        fan_match = re.search(r"\bfan\s*:\s*(CPU|GPU|MID)\b", body)
-        pwm_match = re.search(r"\bpwm\s*:\s*\[([^\]]*)\]", body)
-        temp_match = re.search(r"\btemp\s*:\s*\[([^\]]*)\]", body)
-        enabled_match = re.search(r"\benabled\s*:\s*(true|false)\b", body)
-        if not (fan_match and pwm_match and temp_match and enabled_match):
-            continue
-        pwm = parse_ints(pwm_match.group(1))
-        temps = parse_ints(temp_match.group(1))
-        if pwm is None or temps is None:
+    fan_matches = list(re.finditer(r"\\bfan\\s*:\\s*(CPU|GPU|MID)\\b", output, re.I))
+    for index, fan_match in enumerate(fan_matches):
+        end = fan_matches[index + 1].start() if index + 1 < len(fan_matches) else len(output)
+        body = output[fan_match.end():end]
+
+        def read_values(field):
+            match = re.search(
+                rf"\\b{field}\\s*:\\s*(?:\\(([^()]*)\\)|\\[([^\\[\\]]*)\\])",
+                body,
+                re.I,
+            )
+            if not match:
+                return None
+            raw = match.group(1) if match.group(1) is not None else match.group(2)
+            return parse_ints(raw)
+
+        pwm = read_values("pwm")
+        temps = read_values("temp")
+        enabled_match = re.search(r"\\benabled\\s*:\\s*(true|false)\\b", body, re.I)
+        if pwm is None or temps is None or enabled_match is None:
             continue
         if any(value < 0 or value > 255 for value in pwm + temps):
             continue
         curves.append({
-            "fan": fan_match.group(1),
-            "enabled": enabled_match.group(1) == "true",
+            "fan": fan_match.group(1).upper(),
+            "enabled": enabled_match.group(1).lower() == "true",
             "points": [{"temp": t, "pwm": p} for t, p in zip(temps, pwm)],
         })
     return curves
-
 
 def validate_points(points, max_temp=100):
     if not isinstance(points, list) or len(points) != 8:
@@ -282,18 +291,42 @@ def set_battery_limit(raw):
 
 
 def self_test():
+    # Current asusctl RON output uses tuples for pwm/temp, not square brackets.
     ron = """Fan curves for Balanced
+
 [
-    (fan: CPU, pwm: [5, 22, 38, 45, 56, 63, 81, 94], temp: [45, 49, 54, 68, 74, 79, 84, 89], enabled: false),
-    (fan: GPU, pwm: [5, 20, 38, 43, 56, 66, 84, 112], temp: [40, 42, 43, 60, 65, 69, 74, 78], enabled: true),
+    (
+        fan: CPU,
+        pwm: (5, 22, 38, 45, 56, 63, 81, 94),
+        temp: (45, 49, 54, 68, 74, 79, 84, 89),
+        enabled: false,
+    ),
+    (
+        fan: GPU,
+        pwm: (5, 20, 38, 43, 56, 66, 84, 112),
+        temp: (40, 42, 43, 60, 65, 69, 74, 78),
+        enabled: true,
+    ),
 ]"""
     parsed = parse_ron_curves(ron)
+    legacy = parse_ron_curves(
+        "(fan: CPU, pwm: [5, 22, 38, 45, 56, 63, 81, 94], "
+        "temp: [45, 49, 54, 68, 74, 79, 84, 89], enabled: false)"
+    )
+    performance = parse_ron_curves(
+        "(fan: GPU, pwm: (25, 43, 66, 84, 112, 127, 173, 201), "
+        "temp: (20, 39, 45, 50, 55, 60, 70, 76), enabled: false)"
+    )
     good = [{"temp": 40 + i * 5, "pwm": i * 20} for i in range(8)]
     checks = [
         len(parsed) == 2,
         parsed[0]["fan"] == "CPU" and parsed[0]["points"][0] == {"temp": 45, "pwm": 5},
+        parsed[0]["points"][-1] == {"temp": 89, "pwm": 94},
         parsed[1]["fan"] == "GPU" and parsed[1]["enabled"] is True,
-        len(parse_ron_curves("(fan: CPU, pwm: [1], temp: [2], enabled: false)")) == 0,
+        parsed[1]["points"][-1] == {"temp": 78, "pwm": 112},
+        len(legacy) == 1 and legacy[0]["fan"] == "CPU",
+        len(performance) == 1 and performance[0]["points"][-1] == {"temp": 76, "pwm": 201},
+        len(parse_ron_curves("(fan: CPU, pwm: (1, 2), temp: (3, 4), enabled: false)")) == 0,
         validate_points(good) == good,
         len(parse_curve_argument(serialize_points(good))) == 8,
     ]
@@ -315,7 +348,6 @@ def self_test():
         serialize_points([{"temp": 109, "pwm": 100}] * 8, max_temp=255).startswith("109c:100"),
     ])
     return emit({"passed": sum(checks), "total": len(checks)}, 0 if all(checks) else 1)
-
 
 def main(argv):
     if argv == ["--self-test"]:
