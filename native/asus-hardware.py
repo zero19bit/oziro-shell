@@ -212,7 +212,7 @@ def manual_backup_list():
 
 def manual_duty_points(points, percent):
     if type(percent) is not int or not 50 <= percent <= 100:
-        raise ValueError("Fixed fan duty must be an integer from 50 to 100 percent")
+        raise ValueError("Fixed fan duty must be an integer from 80 to 100 percent")
     original = validate_points(points)
     pwm = round(percent * 255 / 100)
     return [{"temp": point["temp"], "pwm": pwm} for point in original]
@@ -222,8 +222,8 @@ def set_manual_duty(profile, fan, raw_percent):
     require_mutation_context()
     if profile not in PROFILES or fan not in FANS:
         raise ValueError("Invalid profile or fan")
-    if not re.fullmatch(r"(?:5[0-9]|[6-9][0-9]|100)", raw_percent):
-        raise ValueError("Fixed fan duty must be an integer from 50 to 100 percent")
+    if not re.fullmatch(r"(?:8[0-9]|9[0-9]|100)", raw_percent):
+        raise ValueError("Fixed fan duty must be an integer from 80 to 100 percent")
     percent = int(raw_percent)
     current = find_curve(query_profile(profile), fan)
     key = profile + "|" + fan
@@ -516,9 +516,9 @@ def self_test():
         parse_battery_limit("Current battery charge limit: 80%") == 80,
         parse_battery_limit("unsupported") is None,
         serialize_points([{"temp": 109, "pwm": 100}] * 8, max_temp=255).startswith("109c:100"),
-        manual_duty_points(good, 70)[0]["pwm"] == round(70 * 255 / 100),
-        all(point["pwm"] == round(70 * 255 / 100) for point in manual_duty_points(good, 70)),
-        manual_duty_points(good, 70)[-1]["temp"] == good[-1]["temp"],
+        manual_duty_points(good, 80)[0]["pwm"] == round(80 * 255 / 100),
+        all(point["pwm"] == round(80 * 255 / 100) for point in manual_duty_points(good, 80)),
+        manual_duty_points(good, 80)[-1]["temp"] == good[-1]["temp"],
     ])
     return emit({"passed": sum(checks), "total": len(checks)}, 0 if all(checks) else 1)
 
