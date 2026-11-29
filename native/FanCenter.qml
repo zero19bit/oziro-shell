@@ -27,7 +27,7 @@ FloatingWindow {
     property bool asusOutputReceived: false
     property int batteryLimitDraft: 80
     property bool batteryLimitDirty: false
-    property int manualDutyDraft: 70
+    property int manualDutyDraft: 80
     property var manualBackups: []
     property string manualBackupError: ""
     readonly property var currentManualBackup: manualBackups.find(entry => entry.profile===curveProfile && entry.fan===curveFan) || null
@@ -326,7 +326,7 @@ FloatingWindow {
                                         Text { text: "PWM duty"; color: win.prefs.foreground }
                                         SpinBox {
                                             id: manualDutyBox
-                                            from: 50; to: 100; stepSize: 5; editable: true
+                                            from: 80; to: 100; stepSize: 5; editable: true
                                             value: win.manualDutyDraft
                                             enabled: !!win.currentCurve && win.canChange && !win.asusBusy
                                             onValueModified: win.manualDutyDraft=value
@@ -339,7 +339,7 @@ FloatingWindow {
                                             onActivated: win.setManualDuty()
                                         }
                                         Chip {
-                                            prefs: win.prefs; label: "Restore automatic curve"
+                                            prefs: win.prefs; label: "Restore previous curve"
                                             enabled: !!win.currentManualBackup && win.canChange && !win.asusBusy
                                             onActivated: win.restorePreviousCurve()
                                         }
@@ -348,8 +348,8 @@ FloatingWindow {
                                         Layout.fillWidth: true; wrapMode: Text.WordWrap
                                         color: win.prefs.muted
                                         text: win.currentManualBackup
-                                            ? "Oziro has a saved original curve for this profile and fan. Restore it to return to its previous automatic behavior."
-                                            : "Applies a constant PWM duty across the existing eight temperature points. This is not an RPM target. Original curve is backed up before applying; choose Restore to return to it."
+                                            ? "Oziro has a saved original curve for this profile and fan. Restore it to return to the previous curve and enabled state."
+                                            : "Applies constant PWM duty (80–100%) across all eight temperature points. This is not an RPM target and will not ramp up with temperature. Use only temporarily, monitor temperatures, and restore the previous curve after testing."
                                     }
                                     Text { Layout.fillWidth: true; visible: win.manualBackupError.length>0; color: win.prefs.warning; text: win.manualBackupError; wrapMode: Text.WordWrap }
                                 }
