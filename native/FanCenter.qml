@@ -285,7 +285,10 @@ FloatingWindow {
                             RowLayout {
                                 Layout.fillWidth: true; spacing: 6
                                 Repeater {
-                                    model: ["CPU","GPU","MID"]
+                                    model: {
+                                        const profile = win.asusState && win.asusState.fanProfiles.find(p => p.profile === win.curveProfile);
+                                        return profile ? profile.curves.map(c => c.fan) : [];
+                                    }
                                     Chip {
                                         required property string modelData
                                         prefs: win.prefs; label: modelData
