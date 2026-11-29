@@ -62,14 +62,14 @@ def parse_ints(raw):
 def parse_ron_curves(output):
     """Parse the RON tuples printed by asusctl, plus older list-style output."""
     curves = []
-    fan_matches = list(re.finditer(r"\\bfan\\s*:\\s*(CPU|GPU|MID)\\b", output, re.I))
+    fan_matches = list(re.finditer(r"\bfan\s*:\s*(CPU|GPU|MID)\b", output, re.I))
     for index, fan_match in enumerate(fan_matches):
         end = fan_matches[index + 1].start() if index + 1 < len(fan_matches) else len(output)
         body = output[fan_match.end():end]
 
         def read_values(field):
             match = re.search(
-                rf"\\b{field}\\s*:\\s*(?:\\(([^()]*)\\)|\\[([^\\[\\]]*)\\])",
+                rf"\b{field}\s*:\s*(?:\(([^()]*)\)|\[([^\[\]]*)\])",
                 body,
                 re.I,
             )
@@ -80,7 +80,7 @@ def parse_ron_curves(output):
 
         pwm = read_values("pwm")
         temps = read_values("temp")
-        enabled_match = re.search(r"\\benabled\\s*:\\s*(true|false)\\b", body, re.I)
+        enabled_match = re.search(r"\benabled\s*:\s*(true|false)\b", body, re.I)
         if pwm is None or temps is None or enabled_match is None:
             continue
         if any(value < 0 or value > 255 for value in pwm + temps):
