@@ -571,6 +571,7 @@ def set_battery_limit(raw):
 
 
 def self_test():
+    global run_asusctl, query_profile, enable_curve, require_mutation_context, manual_backup_path
     # Current asusctl RON output uses tuples for pwm/temp, not square brackets.
     ron = """Fan curves for Balanced
 
@@ -762,7 +763,7 @@ def main(argv):
         elif len(argv) == 2 and argv[0] == "set-battery-limit":
             result = set_battery_limit(argv[1])
         else:
-            return emit({"ok": False, "error": "Usage: probe | apply-curve PROFILE FAN DATA | enable-curve PROFILE FAN true|false | set-manual-duty PROFILE FAN 50..100 | restore-previous-curve PROFILE FAN | set-battery-limit 20..100"}, 2)
+            return emit({"ok": False, "error": "Usage: probe | apply-curve PROFILE FAN DATA | enable-curve PROFILE FAN true|false | set-manual-duty PROFILE FAN 80..100 | restore-previous-curve PROFILE FAN | set-battery-limit 20..100"}, 2)
         return emit(result)
     except (ValueError, PermissionError, RuntimeError, OSError) as exc:
         return emit({"ok": False, "error": str(exc)}, 1)
