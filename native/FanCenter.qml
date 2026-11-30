@@ -30,7 +30,7 @@ FloatingWindow {
     property int manualDutyDraft: 80
     property var manualBackups: []
     property string manualBackupError: ""
-    readonly property var currentManualBackup: manualBackups.find(entry => entry.profile===curveProfile && entry.fan===curveFan) || null
+    readonly property var currentManualBackup: manualBackups.find(entry => entry.profile===curveProfile && String(entry.fan).toUpperCase()===String(curveFan).toUpperCase()) || null
     readonly property bool canChange: !prefs.nestedPreview && Quickshell.env("OZIRO_LOGIN_SESSION")==="1"
     readonly property bool asusBusy: asusProbe.running || asusAction.running
     readonly property string draftKey: curveProfile + "|" + curveFan
@@ -317,8 +317,11 @@ FloatingWindow {
                             }
                             Text { Layout.fillWidth: true; color: win.prefs.muted; wrapMode: Text.WordWrap; text: win.currentCurve ? win.curveProfile+" · "+win.curveFan+" · Custom curve "+(win.currentCurve.enabled?"enabled":"disabled") : "No readable "+win.curveFan+" curve for this profile. The hardware or asusd may not expose it." }
                             Rectangle {
-                                Layout.fillWidth: true; radius: 12; color: win.prefs.cardColor; border.color: win.prefs.outline
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: manualDutyContent.implicitHeight + 24
+                                radius: 12; color: win.prefs.cardColor; border.color: win.prefs.outline
                                 ColumnLayout {
+                                    id: manualDutyContent
                                     anchors.fill: parent; anchors.margins: 12; spacing: 8
                                     SectionLabel { prefs: win.prefs; label: "MANUAL FIXED DUTY" }
                                     RowLayout {
