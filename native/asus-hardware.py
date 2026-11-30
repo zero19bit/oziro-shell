@@ -135,6 +135,38 @@ def serialize_points(points, max_temp=100):
 
 
 
+def canonical_profile(value):
+    if not isinstance(value, str):
+        raise ValueError("Invalid ASUS profile")
+    result = next((p for p in PROFILES if p.casefold() == value.strip().casefold()), None)
+    if result is None:
+        raise ValueError("Invalid ASUS profile")
+    return result
+
+
+def canonical_fan(value):
+    if not isinstance(value, str):
+        raise ValueError("Invalid fan channel")
+    result = next((f for f in FANS if f.casefold() == value.strip().casefold()), None)
+    if result is None:
+        raise ValueError("Invalid fan channel")
+    return result
+
+
+def same_curve_state(left, right):
+    return left["points"] == right["points"] and left["enabled"] == right["enabled"]
+
+
+def is_fixed_duty_state(curve):
+    points = curve["points"]
+    return (
+        curve["enabled"]
+        and len(points) == 8
+        and all(point["pwm"] == points[0]["pwm"] for point in points)
+        and 204 <= points[0]["pwm"] <= 255
+    )
+
+
 def manual_backup_path():
     config_home = os.environ.get("XDG_CONFIG_HOME")
     base = Path(config_home) if config_home and os.path.isabs(config_home) else Path.home() / ".config"
@@ -151,7 +183,8 @@ def load_manual_backups():
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise RuntimeError("Manual fan backup file cannot be read: " + str(exc))
-    if not isinstance(data, dict) or data.get("version") != 1 or not isinstance(data.get("curves"), dict):
+    version = data.get("version") if isinstance(data, dict) else None
+    if version not in (1, 2) or not isinstance(data.get("curves"), dict):
         raise RuntimeError("Manual fan backup file has an unsupported format")
     backups = {}
     for key, entry in data["curves"].items():
@@ -162,9 +195,19 @@ def load_manual_backups():
             raise RuntimeError("Manual fan backup file contains an invalid profile or fan")
         try:
             points = validate_points(entry.get("points"))
+            manual_points = []
+            if version == 2:
+                raw_manual_points = entry.get("manualPoints", [])
+                if not isinstance(raw_manual_points, list) or len(raw_manual_points) > 8:
+                    raise ValueError("Invalid fixed-duty state list")
+                manual_points = [validate_points(item) for item in raw_manual_points]
         except (ValueError, TypeError) as exc:
             raise RuntimeError("Manual fan backup file contains an invalid curve: " + str(exc))
-        backups[key] = {"points": points, "enabled": entry["enabled"]}
+        backups[key] = {
+            "points": points,
+            "enabled": entry["enabled"],
+            "manualPoints": manual_points,
+        }
     return backups
 
 
@@ -181,7 +224,14 @@ def save_manual_backups(backups):
         os.chmod(path.parent, 0o700)
     except OSError:
         pass
-    payload = json.dumps({"version": 1, "curves": backups}, separators=(",", ":"))
+    normalized = {}
+    for key, entry in backups.items():
+        normalized[key] = {
+            "points": validate_points(entry["points"]),
+            "enabled": entry["enabled"],
+            "manualPoints": [validate_points(points) for points in entry.get("manualPoints", [])],
+        }
+    payload = json.dumps({"version": 2, "curves": normalized}, separators=(",", ":"))
     fd, temp_path = tempfile.mkstemp(prefix=".fan-curve-", suffix=".tmp", dir=str(path.parent))
     try:
         os.fchmod(fd, 0o600)
@@ -211,55 +261,97 @@ def manual_backup_list():
 
 
 def manual_duty_points(points, percent):
-    if type(percent) is not int or not 50 <= percent <= 100:
+    if type(percent) is not int or not 80 <= percent <= 100:
         raise ValueError("Fixed fan duty must be an integer from 80 to 100 percent")
     original = validate_points(points)
     pwm = round(percent * 255 / 100)
     return [{"temp": point["temp"], "pwm": pwm} for point in original]
 
 
+def write_curve_state(profile, fan, points, enabled):
+    points = validate_points(points, max_temp=255)
+    data = serialize_points(points, max_temp=255)
+    code, out, err = run_asusctl([
+        "fan-curve", "--mod-profile", profile, "--fan", fan, "--data", data,
+    ])
+    if code != 0:
+        return False, err or out or "Fan curve write failed"
+    code, out, err = enable_curve(profile, fan, enabled)
+    if code != 0:
+        return False, err or out or "Fan curve enable state could not be applied"
+    try:
+        observed = find_curve(query_profile(profile), fan)
+    except (RuntimeError, ValueError) as exc:
+        return False, str(exc)
+    if observed["points"] != points or observed["enabled"] is not enabled:
+        return False, "Fan curve read-back did not match the requested state"
+    return True, ""
+
+
 def set_manual_duty(profile, fan, raw_percent):
     require_mutation_context()
-    if profile not in PROFILES or fan not in FANS:
-        raise ValueError("Invalid profile or fan")
+    profile, fan = canonical_profile(profile), canonical_fan(fan)
     if not re.fullmatch(r"(?:8[0-9]|9[0-9]|100)", raw_percent):
         raise ValueError("Fixed fan duty must be an integer from 80 to 100 percent")
     percent = int(raw_percent)
     current = find_curve(query_profile(profile), fan)
     key = profile + "|" + fan
     backups = load_manual_backups()
-    if key in backups:
-        original = backups[key]
-        current_is_manual = (
-            current["enabled"]
-            and len(current["points"]) == 8
-            and all(point["pwm"] == current["points"][0]["pwm"] for point in current["points"])
-        )
-        current_is_original = current["points"] == original["points"] and current["enabled"] == original["enabled"]
-        if not current_is_manual and not current_is_original:
-            raise RuntimeError("This fan curve changed after the manual backup was made; restore or review it before replacing it")
+    created = key not in backups
+    if created:
+        entry = {"points": current["points"], "enabled": current["enabled"], "manualPoints": []}
+        current_is_original = True
     else:
-        backups[key] = {"points": current["points"], "enabled": current["enabled"]}
-        save_manual_backups(backups)
+        entry = backups[key]
+        current_is_original = same_curve_state(current, entry)
+        known_manual = entry.get("manualPoints", [])
+        current_is_manual = (
+            current["enabled"] and current["points"] in known_manual
+        ) if known_manual else is_fixed_duty_state(current)
+        if not current_is_original and not current_is_manual:
+            raise RuntimeError("This fan curve changed after the manual backup was made; restore or review it before replacing it")
 
-    points = manual_duty_points(current["points"], percent)
-    data = serialize_points(points)
+    target = manual_duty_points(current["points"], percent)
+    candidates = list(entry.get("manualPoints", []))
+    if is_fixed_duty_state(current) and current["points"] not in candidates:
+        candidates.append(current["points"])
+    if target not in candidates:
+        candidates.append(target)
+    entry["manualPoints"] = candidates[-8:]
+    backups[key] = entry
+
+    # Persist the original curve and the intended fixed state before touching hardware.
+    save_manual_backups(backups)
     try:
-        apply_curve(profile, fan, data)
-        set_curve_enabled(profile, fan, "true")
-        verified = find_curve(query_profile(profile), fan)
-        if not verified["enabled"] or verified["points"] != points:
-            raise RuntimeError("Fixed duty read-back did not match the requested value")
-    except (RuntimeError, ValueError) as exc:
-        # Keep the backup if rollback cannot be independently confirmed.
-        try:
-            latest = find_curve(query_profile(profile), fan)
-            if latest["points"] == backups[key]["points"] and latest["enabled"] == backups[key]["enabled"]:
+        ok, error = write_curve_state(profile, fan, target, True)
+        if not ok:
+            raise RuntimeError(error)
+        entry["manualPoints"] = [target]
+        backups[key] = entry
+        save_manual_backups(backups)
+    except (RuntimeError, ValueError, OSError) as exc:
+        restored, restore_error = write_curve_state(
+            profile, fan, current["points"], current["enabled"]
+        )
+        if restored:
+            if current_is_original:
                 backups.pop(key, None)
+            else:
+                entry["manualPoints"] = [current["points"]] if is_fixed_duty_state(current) else []
+                backups[key] = entry
+            try:
                 save_manual_backups(backups)
-        except (RuntimeError, ValueError):
+            except OSError as save_exc:
+                raise RuntimeError(str(exc) + "; previous fan state restored, but backup metadata could not be saved: " + str(save_exc))
+            raise RuntimeError(str(exc) + "; previous fan state restored and verified")
+        entry["manualPoints"] = candidates
+        backups[key] = entry
+        try:
+            save_manual_backups(backups)
+        except OSError:
             pass
-        raise RuntimeError(str(exc))
+        raise RuntimeError(str(exc) + "; automatic rollback could not be verified; backup retained. " + restore_error)
+
     return {
         "ok": True, "action": "set_manual_duty", "profile": profile, "fan": fan,
         "dutyPercent": percent,
@@ -269,35 +361,56 @@ def set_manual_duty(profile, fan, raw_percent):
 
 def restore_previous_curve(profile, fan):
     require_mutation_context()
-    if profile not in PROFILES or fan not in FANS:
-        raise ValueError("Invalid profile or fan")
+    profile, fan = canonical_profile(profile), canonical_fan(fan)
     backups = load_manual_backups()
     key = profile + "|" + fan
     if key not in backups:
         raise RuntimeError("No Oziro manual-duty backup exists for this profile and fan")
+    entry = backups[key]
     current = find_curve(query_profile(profile), fan)
-    if not (
-        len(current["points"]) == 8
-        and all(point["pwm"] == current["points"][0]["pwm"] for point in current["points"])
-    ):
-        raise RuntimeError("The current curve is no longer a fixed-duty curve; refusing to overwrite a newer custom curve")
-    original = backups[key]
-    data = serialize_points(original["points"], max_temp=255)
-    apply_curve(profile, fan, data)
-    set_curve_enabled(profile, fan, "true" if original["enabled"] else "false")
-    restored = find_curve(query_profile(profile), fan)
-    if restored["points"] != original["points"] or restored["enabled"] != original["enabled"]:
-        raise RuntimeError("Previous fan curve restore could not be verified; backup retained")
+    original = {"points": entry["points"], "enabled": entry["enabled"]}
+    if same_curve_state(current, original):
+        backups.pop(key, None)
+        try:
+            save_manual_backups(backups)
+        except OSError as exc:
+            raise RuntimeError("Previous curve is already restored, but backup cleanup failed: " + str(exc))
+        return {
+            "ok": True, "action": "restore_previous_curve", "profile": profile, "fan": fan,
+            "message": "Previous curve was already restored; backup cleared",
+        }
+
+    expected = entry.get("manualPoints", [])
+    if expected:
+        is_expected_manual = current["enabled"] and current["points"] in expected
+    else:
+        # Backward compatibility for version-1 backups created before exact fixed-state tracking.
+        is_expected_manual = is_fixed_duty_state(current)
+    if not is_expected_manual:
+        raise RuntimeError("The current curve no longer matches Oziro's saved fixed-duty state; refusing to overwrite a newer custom curve")
+
+    restored, error = write_curve_state(profile, fan, original["points"], original["enabled"])
+    if not restored:
+        rolled_back, rollback_error = write_curve_state(
+            profile, fan, current["points"], current["enabled"]
+        )
+        if rolled_back:
+            raise RuntimeError("Previous curve restore failed; fixed-duty state restored and backup retained. " + error)
+        raise RuntimeError("Previous curve restore failed and fixed-duty rollback could not be verified; backup retained. " + error + "; " + rollback_error)
+
     backups.pop(key, None)
-    save_manual_backups(backups)
+    try:
+        save_manual_backups(backups)
+    except OSError as exc:
+        raise RuntimeError("Previous curve restored and verified, but backup cleanup failed; run restore again to clear it: " + str(exc))
     return {
         "ok": True, "action": "restore_previous_curve", "profile": profile, "fan": fan,
         "message": "Previous fan curve restored and verified",
     }
 
+
 def query_profile(profile):
-    if profile not in PROFILES:
-        raise ValueError("Unsupported fan profile")
+    profile = canonical_profile(profile)
     code, out, err = run_asusctl(["fan-curve", "--mod-profile", profile])
     if code != 0:
         raise RuntimeError(err or out or f"asusctl exited with {code}")
@@ -308,6 +421,7 @@ def query_profile(profile):
 
 
 def find_curve(curves, fan):
+    fan = canonical_fan(fan)
     for curve in curves:
         if curve["fan"] == fan.upper():
             return curve
@@ -379,6 +493,7 @@ def require_mutation_context():
 
 
 def enable_curve(profile, fan, enabled):
+    profile, fan = canonical_profile(profile), canonical_fan(fan)
     return run_asusctl([
         "fan-curve", "--mod-profile", profile,
         "--enable-fan-curve", "true" if enabled else "false",
@@ -388,58 +503,53 @@ def enable_curve(profile, fan, enabled):
 
 def apply_curve(profile, fan, raw_data):
     require_mutation_context()
-    if profile not in PROFILES or fan not in FANS:
-        raise ValueError("Invalid profile or fan")
+    profile, fan = canonical_profile(profile), canonical_fan(fan)
     points = parse_curve_argument(raw_data)
     old = find_curve(query_profile(profile), fan)
-    code, out, err = run_asusctl([
-        "fan-curve", "--mod-profile", profile, "--fan", fan,
-        "--data", serialize_points(points),
-    ])
-    if code == 0:
-        code, out, err = enable_curve(profile, fan, old["enabled"])
-    if code == 0:
-        try:
-            new = find_curve(query_profile(profile), fan)
-            if new["points"] == points and new["enabled"] == old["enabled"]:
-                return {"ok": True, "action": "apply_curve", "profile": profile, "fan": fan,
-                        "message": "Curve saved and verified; previous enabled state preserved"}
-            err = "Read-back did not match the requested curve"
-        except (RuntimeError, ValueError) as exc:
-            err = str(exc)
-    rollback_code, rollback_out, rollback_err = run_asusctl([
-        "fan-curve", "--mod-profile", profile, "--fan", fan,
-        "--data", serialize_points(old["points"], max_temp=255),
-    ])
-    enable_code, enable_out, enable_err = enable_curve(profile, fan, old["enabled"])
-    if rollback_code != 0 or enable_code != 0:
-        raise RuntimeError("Apply failed and automatic rollback was not confirmed; check asusctl/firmware state")
-    raise RuntimeError((err or out or "Curve apply failed") + "; previous curve restored")
+    applied, error = write_curve_state(profile, fan, points, old["enabled"])
+    if applied:
+        return {
+            "ok": True, "action": "apply_curve", "profile": profile, "fan": fan,
+            "message": "Curve saved and verified; previous enabled state preserved",
+        }
+    restored, rollback_error = write_curve_state(
+        profile, fan, old["points"], old["enabled"]
+    )
+    if restored:
+        raise RuntimeError((error or "Curve apply failed") + "; previous curve restored and verified")
+    raise RuntimeError((error or "Curve apply failed") + "; automatic rollback could not be verified: " + rollback_error)
 
 
 def set_curve_enabled(profile, fan, enabled_text):
     require_mutation_context()
-    if profile not in PROFILES or fan not in FANS or enabled_text not in ("true", "false"):
-        raise ValueError("Invalid profile, fan or enabled state")
+    profile, fan = canonical_profile(profile), canonical_fan(fan)
+    if enabled_text not in ("true", "false"):
+        raise ValueError("Enabled state must be true or false")
     old = find_curve(query_profile(profile), fan)
     wanted = enabled_text == "true"
     if old["enabled"] == wanted:
-        return {"ok": True, "action": "enable_curve", "profile": profile, "fan": fan,
-                "enabled": wanted, "message": "No change needed"}
+        return {
+            "ok": True, "action": "enable_curve", "profile": profile, "fan": fan,
+            "enabled": wanted, "message": "No change needed",
+        }
     code, out, err = enable_curve(profile, fan, wanted)
     if code == 0:
         try:
             new = find_curve(query_profile(profile), fan)
             if new["enabled"] == wanted:
-                return {"ok": True, "action": "enable_curve", "profile": profile, "fan": fan,
-                        "enabled": wanted, "message": "Curve state saved and verified"}
+                return {
+                    "ok": True, "action": "enable_curve", "profile": profile, "fan": fan,
+                    "enabled": wanted, "message": "Curve state saved and verified",
+                }
             err = "Read-back did not match requested enabled state"
         except (RuntimeError, ValueError) as exc:
             err = str(exc)
-    restore_code, restore_out, restore_err = enable_curve(profile, fan, old["enabled"])
-    if restore_code != 0:
-        raise RuntimeError("Enable change failed and previous state could not be restored")
-    raise RuntimeError((err or out or "Curve enable failed") + "; previous state restored")
+    restored, rollback_error = write_curve_state(
+        profile, fan, old["points"], old["enabled"]
+    )
+    if restored:
+        raise RuntimeError((err or out or "Curve enable failed") + "; previous state restored and verified")
+    raise RuntimeError((err or out or "Curve enable failed") + "; previous state rollback could not be verified: " + rollback_error)
 
 
 def set_battery_limit(raw):
@@ -499,6 +609,14 @@ def self_test():
         len(parse_ron_curves("(fan: CPU, pwm: (1, 2), temp: (3, 4), enabled: false)")) == 0,
         validate_points(good) == good,
         len(parse_curve_argument(serialize_points(good))) == 8,
+        canonical_profile("quiet") == "Quiet",
+        canonical_profile("BALANCED") == "Balanced",
+        canonical_fan("CPU") == "cpu",
+        canonical_fan("Gpu") == "gpu",
+        manual_duty_points(good, 80)[0]["pwm"] == round(80 * 255 / 100),
+        manual_duty_points(good, 100)[0]["pwm"] == 255,
+        all(point["pwm"] == round(80 * 255 / 100) for point in manual_duty_points(good, 80)),
+        manual_duty_points(good, 80)[-1]["temp"] == good[-1]["temp"],
     ]
     for bad in (
         good[:-1],
@@ -511,16 +629,121 @@ def self_test():
             checks.append(False)
         except ValueError:
             checks.append(True)
+    try:
+        manual_duty_points(good, 79)
+        checks.append(False)
+    except ValueError:
+        checks.append(True)
     checks.extend([
         serialize_points(good).count(",") == 7,
         parse_battery_limit("Current battery charge limit: 80%") == 80,
         parse_battery_limit("unsupported") is None,
         serialize_points([{"temp": 109, "pwm": 100}] * 8, max_temp=255).startswith("109c:100"),
-        manual_duty_points(good, 80)[0]["pwm"] == round(80 * 255 / 100),
-        all(point["pwm"] == round(80 * 255 / 100) for point in manual_duty_points(good, 80)),
-        manual_duty_points(good, 80)[-1]["temp"] == good[-1]["temp"],
     ])
+
+    # Exercise fixed-duty apply/restore and rollback paths against an in-memory fake asusd.
+    saved = {
+        "run_asusctl": run_asusctl,
+        "query_profile": query_profile,
+        "enable_curve": enable_curve,
+        "require_mutation_context": require_mutation_context,
+        "manual_backup_path": manual_backup_path,
+    }
+    try:
+        with tempfile.TemporaryDirectory() as directory:
+            original_points = [{"temp": 40 + i * 5, "pwm": 10 + i * 20} for i in range(8)]
+            state = {"points": [dict(p) for p in original_points], "enabled": False}
+            failures = {"write": 0, "enable_true": 0, "enable_false": 0}
+
+            def fake_query(profile):
+                return [{"fan": "CPU", "enabled": state["enabled"],
+                         "points": [dict(p) for p in state["points"]]}]
+
+            def fake_run(args, timeout=TIMEOUT):
+                if args and args[0] == "fan-curve" and "--data" in args:
+                    points = parse_curve_argument(args[args.index("--data") + 1])
+                    state["points"] = [dict(p) for p in points]
+                    if failures["write"]:
+                        failures["write"] -= 1
+                        return 1, "", "simulated partial write"
+                return 0, "", ""
+
+            def fake_enable(profile, fan, enabled):
+                key = "enable_true" if enabled else "enable_false"
+                if failures[key]:
+                    failures[key] -= 1
+                    return 1, "", "simulated enable failure"
+                state["enabled"] = enabled
+                return 0, "", ""
+
+            run_asusctl = fake_run
+            query_profile = fake_query
+            enable_curve = fake_enable
+            require_mutation_context = lambda: None
+            manual_backup_path = lambda: Path(directory) / "fan-curve-backups.json"
+
+            applied = set_manual_duty("quiet", "CPU", "80")
+            fixed_state = {
+                "points": [dict(p) for p in state["points"]],
+                "enabled": state["enabled"],
+            }
+            checks.append(
+                applied["ok"] and state["enabled"]
+                and len({p["pwm"] for p in state["points"]}) == 1
+                and len(load_manual_backups()) == 1
+            )
+            restored = restore_previous_curve("QUIET", "cpu")
+            checks.append(
+                restored["ok"] and state["points"] == original_points
+                and state["enabled"] is False and not load_manual_backups()
+            )
+
+            failures["write"] = 1
+            try:
+                apply_curve("Balanced", "CPU", serialize_points(good))
+                checks.append(False)
+            except RuntimeError as exc:
+                checks.append("restored and verified" in str(exc)
+                              and state["points"] == original_points
+                              and state["enabled"] is False)
+
+            failures["enable_true"] = 1
+            try:
+                set_manual_duty("Balanced", "cpu", "80")
+                checks.append(False)
+            except RuntimeError as exc:
+                checks.append("restored and verified" in str(exc)
+                              and state["points"] == original_points
+                              and state["enabled"] is False
+                              and not load_manual_backups())
+
+            set_manual_duty("Balanced", "cpu", "80")
+            fixed_state = {"points": [dict(p) for p in state["points"]], "enabled": state["enabled"]}
+            failures["enable_false"] = 1
+            try:
+                restore_previous_curve("Balanced", "CPU")
+                checks.append(False)
+            except RuntimeError as exc:
+                checks.append("fixed-duty state restored" in str(exc)
+                              and state["points"] == fixed_state["points"]
+                              and state["enabled"] is True
+                              and len(load_manual_backups()) == 1)
+            final_restore = restore_previous_curve("Balanced", "CPU")
+            checks.append(
+                final_restore["ok"] and state["points"] == original_points
+                and state["enabled"] is False and not load_manual_backups()
+            )
+    except Exception:
+        checks.append(False)
+    finally:
+        run_asusctl = saved["run_asusctl"]
+        query_profile = saved["query_profile"]
+        enable_curve = saved["enable_curve"]
+        require_mutation_context = saved["require_mutation_context"]
+        manual_backup_path = saved["manual_backup_path"]
+
     return emit({"passed": sum(checks), "total": len(checks)}, 0 if all(checks) else 1)
+
 
 def main(argv):
     if argv == ["--self-test"]:
@@ -541,7 +764,7 @@ def main(argv):
         else:
             return emit({"ok": False, "error": "Usage: probe | apply-curve PROFILE FAN DATA | enable-curve PROFILE FAN true|false | set-manual-duty PROFILE FAN 50..100 | restore-previous-curve PROFILE FAN | set-battery-limit 20..100"}, 2)
         return emit(result)
-    except (ValueError, PermissionError, RuntimeError) as exc:
+    except (ValueError, PermissionError, RuntimeError, OSError) as exc:
         return emit({"ok": False, "error": str(exc)}, 1)
 
 
