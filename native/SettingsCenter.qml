@@ -14,6 +14,7 @@ FloatingWindow {
     signal openControls()
     signal openWifi()
     signal openBluetooth()
+    signal openShortcuts()
     signal openWidgets()
     signal openTray()
     signal openLock()
@@ -118,7 +119,8 @@ FloatingWindow {
                         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Oziro login: tap to click, two-finger right click and natural scrolling. Host desktop input settings remain unchanged."; color: win.prefs.muted }
                         Text { Layout.fillWidth: true; text: "Screenshot shortcuts (Oziro login)"; color: win.prefs.foreground; font.weight: Font.Medium }
                         Text { Layout.fillWidth: true; text: "Print / Super+Shift+S  ·  Select area\nCtrl+Print / Super+Shift+3  ·  Focused screen\nAlt+Print / Super+Shift+4  ·  Focused window"; color: win.prefs.muted; wrapMode: Text.WordWrap }
-                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Custom shortcuts, display arrangement and editable input settings are not available yet."; color: win.prefs.muted }
+                        MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Manage keyboard shortcuts"; trailing: "›"; onActivated: win.openShortcuts() }
+                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Custom app shortcuts are stored in Oziro's own configuration and do not modify the host desktop."; color: win.prefs.muted }
                     }
                     ColumnLayout {
                         visible: win.section==="Power & Security"; Layout.fillWidth: true; spacing: 12
@@ -139,7 +141,7 @@ FloatingWindow {
                     ColumnLayout {
                         visible: win.section==="About"; Layout.fillWidth: true; spacing: 10
                         Text { text: "Oziro"; color: win.prefs.foreground; font.pixelSize: 32; font.weight: Font.DemiBold }
-                        Text { text: "Desktop Environment 0.9.25"; color: win.prefs.foreground; font.pixelSize: 16 }
+                        Text { text: "Desktop Environment 0.9.26"; color: win.prefs.foreground; font.pixelSize: 16 }
                         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: win.prefs.loginSession ? "Independent experimental login" : win.prefs.nestedPreview ? "Development preview" : "Existing desktop session"; color: win.prefs.muted }
                         Text { text: "Wayland · Niri · Quickshell"; color: win.prefs.muted }
                     }

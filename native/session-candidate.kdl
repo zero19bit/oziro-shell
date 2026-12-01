@@ -25,3 +25,6 @@ binds {
     Mod+F { maximize-column; }
     Mod+Shift+E { quit; }
 }
+
+// User shortcuts live outside the host desktop and are reloaded by Niri.
+include optional=true "~/.config/oziro/shortcuts.kdl"
