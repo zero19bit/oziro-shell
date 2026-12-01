@@ -32,7 +32,7 @@ if [[ "${1:-}" == --inside ]]; then
         eventually test -s "$file" || fail "screenshot $1"
     }
     menu() {
-        ipc oziroMenu show --name "$1" | grep -qw true || fail "IPC menu $1"
+        ipc oziroMenu open "$1" | grep -qw true || fail "IPC menu $1"
         eventually grep -q "Oziro menu opened: $1" "$report/quickshell.log" || fail "load menu $1"
     }
 
@@ -60,6 +60,7 @@ if [[ "${1:-}" == --inside ]]; then
     ipc oziroMenu dismiss
 
     menu launcher
+    sleep 0.25
     host_input type 'Showcase Terminal'
     sleep 0.3
     screenshot 03-launcher

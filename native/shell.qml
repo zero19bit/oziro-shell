@@ -22,7 +22,7 @@ ShellRoot {
     }
     IpcHandler {
         target: "oziroMenu"
-        function show(name: string): bool {
+        function open(name: string): bool {
             if (!Object.prototype.hasOwnProperty.call(shell.menus, name) || name === "desktop") return false;
             const output = shell.focusedOutput();
             if (!output) return false;
