@@ -6,6 +6,7 @@ native="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 
 if [[ "${1:-}" == --inside ]]; then
     report=$2
+    exec > "$report/wayland-tests.log" 2>&1
     shell_pid=
     finish() {
         local status=$?
@@ -17,6 +18,7 @@ if [[ "${1:-}" == --inside ]]; then
 
     fail() { printf 'FAIL: %s\n' "$*" >&2; tail -n 60 "$report/quickshell.log" >&2; exit 1; }
     ipc() { quickshell -p "$native" ipc call "$@"; }
+    host_input() { DISPLAY="$OZIRO_TEST_DISPLAY" xdotool "$@"; }
     eventually() {
         for ((attempt=0; attempt<100; attempt++)); do
             if "$@"; then return; fi
@@ -50,18 +52,18 @@ if [[ "${1:-}" == --inside ]]; then
     wait "$measurement"
     cat "$report/performance.txt"
 
-    window=$(xdotool search --onlyvisible --name '[Nn]iri' | head -n 1)
-    xdotool windowfocus "$window"
-    xdotool mousemove --window "$window" 250 260 click 3
+    window=$(host_input search --onlyvisible --name '[Nn]iri' | sed -n '1p') || fail 'Xvfb Niri window'
+    host_input windowfocus "$window"
+    host_input mousemove --window "$window" 250 260 click 3
     eventually grep -q 'Oziro menu opened: desktop' "$report/quickshell.log" || fail 'desktop context menu'
     screenshot 02-desktop-menu
     ipc oziroMenu dismiss
 
     menu launcher
-    xdotool type 'Showcase Terminal'
+    host_input type 'Showcase Terminal'
     sleep 0.3
     screenshot 03-launcher
-    xdotool key Return
+    host_input key Return
     terminal_opened() { niri msg --json windows | jq -e 'any(.[]; .app_id == "oziro-showcase-terminal")' >/dev/null; }
     eventually terminal_opened || fail 'keyboard launcher opened native terminal'
     screenshot 04-running-app
@@ -85,7 +87,7 @@ if [[ "${1:-}" == --inside ]]; then
     menu notifications
     screenshot 07-notification-history-after-reload
 
-    if grep -En 'Failed to load configuration|menu load failed|Binding loop|TypeError:|ReferenceError:|Unable to assign' "$report/quickshell.log"; then
+    if grep -En 'Failed to load configuration|menu load failed|Binding loop|TypeError:|ReferenceError:|Unable to assign|built against Qt .* updated' "$report/quickshell.log"; then
         fail 'QML runtime diagnostic'
     fi
     if find "$XDG_STATE_HOME" -name '*preferences.json' -print -quit | grep -q .; then fail 'preview persisted preferences'; fi
@@ -129,6 +131,8 @@ for ((attempt=0; attempt<70; attempt++)); do
     sleep 0.1
 done
 export DISPLAY=":$(cat "$work/display")"
+export OZIRO_TEST_DISPLAY="$DISPLAY"
 export NIRI_DISABLE_SYSTEM_MANAGER_NOTIFY=1 LIBGL_ALWAYS_SOFTWARE=1 QT_QUICK_BACKEND=software
 env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u NIRI_SOCKET -u NOTIFY_SOCKET timeout 150s dbus-run-session -- niri --config "$native/nested-preview.kdl" -- bash "$native/tests/festival-wayland.sh" --inside "$report" 2>&1 | tee "$report/niri.log"
+cat "$report/wayland-tests.log"
 [[ $(cat "$report/wayland-status") == 0 ]]

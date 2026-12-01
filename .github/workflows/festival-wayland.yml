@@ -19,7 +19,8 @@ jobs:
     steps:
       - name: Prepare disposable Arch runner
         run: |
-          pacman -Syu --noconfirm --needed git niri quickshell qt6-wayland mesa xorg-server-xvfb xorg-xkbcomp libxcursor libxrandr libxi xdotool dbus hicolor-icon-theme ttf-dejavu foot libnotify python nodejs jq procps-ng
+          printf '%s\n' 'Server = https://archive.archlinux.org/repos/2026/11/01/$repo/os/$arch' > /etc/pacman.d/mirrorlist
+          pacman -Syyuu --noconfirm --needed git niri quickshell qt6-wayland mesa xorg-server-xvfb xorg-xkbcomp libxcursor libxrandr libxi xdotool dbus hicolor-icon-theme ttf-dejavu foot libnotify python nodejs jq procps-ng
           useradd --create-home showcase
       - uses: actions/checkout@v4
         with:
