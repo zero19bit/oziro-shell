@@ -21,7 +21,8 @@ PanelWindow {
     readonly property real pitch: prefs.dockIconSize + 8
     readonly property int shelfHeight: prefs.dockIconSize + 16
     readonly property int headroom: motionEnabled ? 44 : 28
-    readonly property bool waveActive: motionEnabled && pointer.hovered && !viewport.dragging
+    property bool pinDragging: false
+    readonly property bool waveActive: motionEnabled && pointer.hovered && !viewport.dragging && !pinDragging
     readonly property real pointerX: pointer.point.position.x + viewport.contentX - items.x
     function wave(center) { return Motion.factor(center-pointerX,pitch,waveActive); }
     // Windows are scoped to this output, except pinned apps which are shared.
@@ -130,9 +131,11 @@ PanelWindow {
                 Repeater {
                     model: dock.pinned
                     delegate: DockIcon {
+                        id: pinnedIcon
                         required property string modelData
                         prefs: dock.prefs
                         waveFactor: dock.wave(x+width/2); inverted: dock.topDock
+                        reordering: pinDrag.active
                         readonly property var entry: dock.pinnedEntry(modelData, dock.appCatalog)
                         readonly property var matches: dock.localWindows.filter(w => {
                             const e = dock.entryFor(w, dock.appCatalog);
@@ -142,6 +145,30 @@ PanelWindow {
                         iconName: entry ? entry.icon : "application-x-executable"
                         running: matches.length > 0
                         selected: matches.some(w => w.is_focused)
+                        DragHandler {
+                            id: pinDrag
+                            enabled: dock.pinned.length > 1
+                            target: null
+                            acceptedModifiers: Qt.ShiftModifier
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                            cursorShape: Qt.ClosedHandCursor
+                            yAxis.enabled: false
+                            onActiveTranslationChanged: { if (active) pinnedIcon.dragOffset = activeTranslation.x; }
+                            onGrabChanged: transition => {
+                                if (transition === PointerDevice.GrabExclusive) {
+                                    dock.pinDragging = true;
+                                } else if (transition === PointerDevice.UngrabExclusive || transition === PointerDevice.CancelGrabExclusive) {
+                                    const id = pinnedIcon.modelData;
+                                    const distance = pinnedIcon.dragOffset;
+                                    dock.pinDragging = false;
+                                    pinnedIcon.dragOffset = 0;
+                                    if (transition === PointerDevice.UngrabExclusive) {
+                                        const offset = Math.sign(distance) * Math.round(Math.abs(distance) / dock.pitch);
+                                        Qt.callLater(() => dock.prefs.movePin(id, offset));
+                                    }
+                                }
+                            }
+                        }
                         onActivated: {
                             if (matches.length) {
                                 let index = matches.findIndex(w => w.is_focused);

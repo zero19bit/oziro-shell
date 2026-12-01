@@ -97,6 +97,7 @@ FloatingWindow {
                         visible: win.section==="Desktop & Dock"; Layout.fillWidth: true; spacing: 12
                         RowLayout { Layout.fillWidth: true; Text { Layout.fillWidth: true; text: "Show Dock"; color: win.prefs.foreground } Switch { checked: win.prefs.dockEnabled; onToggled: win.prefs.dockEnabled=checked } }
                         RowLayout { Layout.fillWidth: true; Text { Layout.fillWidth: true; text: "Dock magnification"; color: win.prefs.foreground } Switch { checked: win.prefs.dockMagnification; onToggled: win.prefs.dockMagnification=checked } }
+                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Shift-drag pinned Dock icons to reorder them."; color: win.prefs.muted; font.pixelSize: 12 }
                         Text { Layout.fillWidth: true; visible: win.prefs.eco; wrapMode: Text.WordWrap; text: "Magnification paused · " + win.prefs.energyReason; color: win.prefs.muted; font.pixelSize: 12 }
                         MenuRow { Layout.fillWidth: true; visible: win.prefs.eco; prefs: win.prefs; label: "Use Balanced energy mode"; trailing: "›"; onActivated: win.prefs.selectEnergyMode("balanced") }
                         Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: win.prefs.outline }

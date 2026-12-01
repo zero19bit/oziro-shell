@@ -12,6 +12,8 @@ FocusScope {
     property bool selected: false
     property bool inverted: false
     property real waveFactor: 0
+    property real dragOffset: 0
+    property bool reordering: false
     readonly property bool animated: prefs.dockMagnification && !prefs.eco
     // Checked lookup returns an empty URL instead of Quickshell's missing texture.
     readonly property url fallbackSource: Qt.resolvedUrl("dock-apps.svg")
@@ -19,14 +21,14 @@ FocusScope {
     signal activated()
     width: prefs.dockIconSize; height: prefs.dockIconSize
     activeFocusOnTab: enabled
-    z: waveFactor
+    z: reordering ? 2 : waveFactor
     Keys.onReturnPressed: { if (enabled) activated(); }
     Keys.onSpacePressed: { if (enabled) activated(); }
     Accessible.role: Accessible.Button
     Accessible.name: title
     Accessible.onPressAction: { if (enabled) activated(); }
     property bool tipReady: false
-    readonly property bool wantsTip: hover.hovered && enabled && icon.prefs.openMenuCount === 0
+    readonly property bool wantsTip: hover.hovered && !reordering && enabled && icon.prefs.openMenuCount === 0
     onWantsTipChanged: {
         tipReady = false;
         if (wantsTip) tipDelay.restart(); else tipDelay.stop();
@@ -44,6 +46,7 @@ FocusScope {
     Item {
         id: artwork
         anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenterOffset: icon.dragOffset
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: (icon.inverted ? 1 : -1) * (2 + icon.waveFactor * 10)
         width: Math.round(icon.width*0.80); height: width

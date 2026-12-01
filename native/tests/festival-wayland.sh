@@ -28,12 +28,16 @@ if [[ "${1:-}" == --inside ]]; then
     }
     screenshot() {
         local file="$report/$1.png"
-        niri msg action screenshot-screen --path "$file"
+        grim "$file"
         eventually test -s "$file" || fail "screenshot $1"
     }
     menu() {
-        ipc oziroMenu open "$1" | grep -qw true || fail "IPC menu $1"
-        eventually grep -q "Oziro menu opened: $1" "$report/quickshell.log" || fail "load menu $1"
+        local before reply
+        before=$(wc -l < "$report/quickshell.log")
+        reply=$(ipc oziroMenu open "$1")
+        [[ "$reply" == true ]] || fail "IPC menu $1 returned $reply"
+        opened() { tail -n "+$((before + 1))" "$report/quickshell.log" | grep -q "Oziro menu opened: $1"; }
+        eventually opened "$1" || fail "load menu $1"
     }
 
     export QT_QPA_PLATFORM=wayland XDG_SESSION_TYPE=wayland
@@ -64,6 +68,24 @@ if [[ "${1:-}" == --inside ]]; then
     host_input type 'Showcase Terminal'
     sleep 0.3
     screenshot 03-launcher
+    host_input mousemove --window "$window" 909 227 click 1
+    first_pin() { ipc oziroDev pins | grep -qx 'oziro-showcase-terminal'; }
+    eventually first_pin || fail 'pin application through launcher'
+    host_input mousemove --window "$window" 450 120 click 1 key ctrl+a type 'Showcase Alternate'
+    sleep 0.2
+    host_input mousemove --window "$window" 909 227 click 1
+    two_pins() { ipc oziroDev pins | grep -qx 'oziro-showcase-terminal,oziro-showcase-alternate'; }
+    eventually two_pins || fail 'pin second application'
+    ipc oziroMenu dismiss
+    sleep 0.25
+    host_input mousemove --window "$window" 672 760 keydown Shift_L mousedown 1 \
+        mousemove --window "$window" 706 760 sleep 0.12 mousemove --window "$window" 747 760 sleep 0.12 mouseup 1 keyup Shift_L
+    reordered() { ipc oziroDev pins | grep -qx 'oziro-showcase-alternate,oziro-showcase-terminal'; }
+    eventually reordered || fail 'shift-drag reorders dock pins'
+    menu launcher
+    sleep 0.25
+    host_input type 'Showcase Terminal'
+    sleep 0.2
     host_input key Return
     terminal_opened() { niri msg --json windows | jq -e 'any(.[]; .app_id == "oziro-showcase-terminal")' >/dev/null; }
     eventually terminal_opened || fail 'keyboard launcher opened native terminal'
@@ -76,6 +98,9 @@ if [[ "${1:-}" == --inside ]]; then
     host_input key Alt+Up
     workspace_restored() { [[ $(workspace_id) == "$original_workspace" ]]; }
     eventually workspace_restored || fail 'workspace return'
+    host_input key Alt+q
+    terminal_closed() { ! terminal_opened; }
+    eventually terminal_closed || fail 'close demo terminal'
 
     for surface in calendar controls wifi bluetooth settings appearance widgets monitor tray shortcuts energy; do
         menu "$surface"
@@ -87,12 +112,18 @@ if [[ "${1:-}" == --inside ]]; then
     owns_notifications() { busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s org.freedesktop.Notifications | grep -qx 'b true'; }
     eventually owns_notifications || fail 'notification ownership on private bus'
     notify-send --app-name=Oziro --category=im.received 'Showcase message' 'Delivered on the isolated session bus.'
+    exactly_one_notification() { ipc oziroDev notificationCount | grep -qx 1; }
+    eventually exactly_one_notification || fail 'one notification before reload'
+    sleep 0.2
     screenshot 05-notification-toast
     menu notifications
     screenshot 06-notification-history
+    ipc oziroMenu dismiss
+    sleep 0.2
     ipc oziroDev reload
     sleep 1
     eventually owns_notifications || fail 'notification ownership after reload'
+    eventually exactly_one_notification || fail 'one retained notification after reload'
     menu notifications
     screenshot 07-notification-history-after-reload
 
@@ -100,7 +131,7 @@ if [[ "${1:-}" == --inside ]]; then
         fail 'QML runtime diagnostic'
     fi
     if find "$XDG_STATE_HOME" -name '*preferences.json' -print -quit | grep -q .; then fail 'preview persisted preferences'; fi
-    echo 'PASS: isolated Wayland shell, context click, application launch, menu loads and notification ownership'
+    echo 'PASS: isolated Wayland shell, context click, launcher, dock drag, workspace navigation, menus and notification reload'
     exit 0
 fi
 
@@ -120,7 +151,15 @@ cat > "$XDG_DATA_HOME/applications/oziro-showcase-terminal.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
 Name=Showcase Terminal
-Exec=foot --app-id=oziro-showcase-terminal --title=Showcase-Terminal
+Exec=foot --app-id=oziro-showcase-terminal --title=Showcase-Terminal bash --noprofile --norc
+Icon=utilities-terminal
+Categories=System;TerminalEmulator;
+EOF
+cat > "$XDG_DATA_HOME/applications/oziro-showcase-alternate.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Showcase Alternate
+Exec=foot --app-id=oziro-showcase-alternate --title=Showcase-Alternate bash --noprofile --norc
 Icon=utilities-terminal
 Categories=System;TerminalEmulator;
 EOF

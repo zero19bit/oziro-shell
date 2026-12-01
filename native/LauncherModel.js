@@ -36,3 +36,14 @@ function filter(entries, query, category) {
 function recordRecent(ids, id) {
     return [id].concat(ids.filter(function(previous) { return previous !== id; })).slice(0, 12);
 }
+
+function reorderPin(ids, id, offset) {
+    var from = ids.indexOf(id);
+    if (from < 0 || !Number.isInteger(offset)) return ids;
+    var to = Math.max(0, Math.min(ids.length - 1, from + offset));
+    if (from === to) return ids;
+    var next = ids.slice();
+    next.splice(from, 1);
+    next.splice(to, 0, id);
+    return next;
+}

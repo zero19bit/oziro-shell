@@ -84,6 +84,12 @@ ShellPopup {
                     width: 154; height: 34
                     Accessible.name: "Application category"
                     model: win.categories.map(category => category.label)
+                    palette.button: win.prefs.cardColor
+                    palette.buttonText: win.prefs.foreground
+                    palette.text: win.prefs.foreground
+                    palette.base: win.prefs.popupColor
+                    palette.highlight: win.prefs.accent
+                    palette.highlightedText: win.prefs.selectedText
                     onActivated: { results.currentIndex = 0; search.forceActiveFocus(); }
                 }
             }
@@ -124,7 +130,7 @@ ShellPopup {
                 }
             }
             Text {
-                text: win.entries.length ? win.entries.length + " applications · Enter to launch"
+                text: win.entries.length ? win.entries.length + (win.entries.length === 1 ? " application" : " applications") + " · Enter to launch"
                     : search.text.trim() ? "No matching applications"
                     : win.view === "Recent" ? "Applications launched in this session appear here"
                     : win.view === "Favorites" ? "Pin an application to add it to Favorites"

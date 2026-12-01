@@ -18,6 +18,8 @@ ShellRoot {
     IpcHandler {
         target: "oziroDev"
         function revision(): string { return shell.revision; }
+        function pins(): string { return shell.pinnedApps.join(","); }
+        function notificationCount(): int { return shell.notificationCount; }
         function reload(): void { Qt.callLater(() => Quickshell.reload(false)); }
     }
     IpcHandler {
@@ -25,7 +27,10 @@ ShellRoot {
         function open(name: string): bool {
             if (!Object.prototype.hasOwnProperty.call(shell.menus, name) || name === "desktop") return false;
             const output = shell.focusedOutput();
-            if (!output) return false;
+            if (!output) {
+                console.warn("Oziro menu IPC: waiting for an output");
+                return false;
+            }
             if (output.popup !== name) output.toggle(name);
             return output.popup === name;
         }
@@ -165,6 +170,10 @@ ShellRoot {
         if (typeof id !== "string" || !id.length || id.length > 256) return;
         if (pinnedApps.includes(id)) pinnedApps = pinnedApps.filter(value => value !== id);
         else if (pinnedApps.length < 12) pinnedApps = pinnedApps.concat([id]);
+    }
+    function movePin(id, offset) {
+        const next = Applications.reorderPin(pinnedApps, id, offset);
+        if (next !== pinnedApps) pinnedApps = next;
     }
     property var recentApps: []
     function launchApplication(entry) {

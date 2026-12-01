@@ -29,6 +29,15 @@ test('launcher retains pin and recency order with missing entries ignored', () =
     assert.equal(launcher.recordRecent(Array.from({length: 12}, (_, id) => String(id)), 'foot').length, 12);
 });
 
+test('dock reordering moves a pin without losing other pinned applications', () => {
+    const pins = ['editor', 'foot', 'browser'];
+    assert.deepEqual(Array.from(launcher.reorderPin(pins, 'editor', 2)), ['foot', 'browser', 'editor']);
+    assert.deepEqual(Array.from(launcher.reorderPin(pins, 'browser', -9)), ['browser', 'editor', 'foot']);
+    assert.equal(launcher.reorderPin(pins, 'editor', -1), pins);
+    assert.equal(launcher.reorderPin(pins, 'missing', 1), pins);
+    assert.equal(launcher.reorderPin(pins, 'editor', 0.5), pins);
+});
+
 for (const filename of ['DockMotion.js', 'EnergyPolicy.js', 'ThemeIdentity.js', 'WallpaperPolicy.js', 'WidgetRegistry.js', 'WindowModel.js']) {
     test(`${filename} self-test`, () => {
         const report = loadModel(filename).selfTest();
