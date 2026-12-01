@@ -43,11 +43,12 @@ if [[ "${1:-}" == --inside ]]; then
     eventually revision || fail 'shell IPC readiness'
     printf 'Shell IPC ready in %s ms\n' "$(( ($(date +%s%N) - started) / 1000000 ))" > "$report/performance.txt"
     niri msg --json outputs > "$report/outputs.json"
-    bash "$native/preflight.sh" > "$report/preflight.txt"
+    bash "$native/preflight.sh" | tee "$report/preflight.txt"
     bash "$native/measure.sh" "$shell_pid" idle 12 >> "$report/performance.txt" &
     measurement=$!
     screenshot 01-desktop
     wait "$measurement"
+    cat "$report/performance.txt"
 
     window=$(xdotool search --onlyvisible --name '[Nn]iri' | head -n 1)
     xdotool windowfocus "$window"
