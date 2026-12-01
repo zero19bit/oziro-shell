@@ -205,12 +205,12 @@ ShellRoot {
     property alias quietNotifications: settings.quietNotifications
     property int openMenuCount: 0
     property var activeMenuOutput: null
-    readonly property var notificationBackend: notificationLoader.item
+    readonly property var notificationBackend: notificationLoader.active ? notificationLoader.item : null
     readonly property int notificationCount: notificationBackend ? notificationBackend.count : 0
-    Loader {
+    LazyLoader {
         id: notificationLoader
         active: shell.notificationRequested
-        sourceComponent: NotificationBackend { quiet: shell.quietNotifications }
+        component: NotificationBackend { quiet: shell.quietNotifications }
     }
     NiriBackend { id: niri }
     readonly property bool canCapture: niri.ready && !niri.actionPending

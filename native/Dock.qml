@@ -147,9 +147,9 @@ PanelWindow {
                         selected: matches.some(w => w.is_focused)
                         DragHandler {
                             id: pinDrag
-                            enabled: dock.pinned.length > 1
+                            enabled: dock.pinned.length > 1 && !viewport.interactive
                             target: null
-                            acceptedModifiers: Qt.ShiftModifier
+                            acceptedButtons: Qt.LeftButton
                             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                             cursorShape: Qt.ClosedHandCursor
                             yAxis.enabled: false

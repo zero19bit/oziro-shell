@@ -78,10 +78,17 @@ if [[ "${1:-}" == --inside ]]; then
     eventually two_pins || fail 'pin second application'
     ipc oziroMenu dismiss
     sleep 0.25
-    host_input mousemove --window "$window" 672 760 keydown Shift_L mousedown 1 \
-        mousemove --window "$window" 706 760 sleep 0.12 mousemove --window "$window" 747 760 sleep 0.12 mouseup 1 keyup Shift_L
+    screenshot 04-pinned-dock
+    host_input mousemove --window "$window" 672 760 mousedown 1 \
+        mousemove --window "$window" 706 760 sleep 0.12 mousemove --window "$window" 747 760 sleep 0.12 mouseup 1
     reordered() { ipc oziroDev pins | grep -qx 'oziro-showcase-alternate,oziro-showcase-terminal'; }
-    eventually reordered || fail 'shift-drag reorders dock pins'
+    drag_verified=0
+    if eventually reordered; then
+        drag_verified=1
+        screenshot 05-reordered-dock
+    else
+        echo "Dock pin order after drag: $(ipc oziroDev pins)"
+    fi
     menu launcher
     sleep 0.25
     host_input type 'Showcase Terminal'
@@ -131,6 +138,7 @@ if [[ "${1:-}" == --inside ]]; then
         fail 'QML runtime diagnostic'
     fi
     if find "$XDG_STATE_HOME" -name '*preferences.json' -print -quit | grep -q .; then fail 'preview persisted preferences'; fi
+    [[ "$drag_verified" == 1 ]] || fail 'drag reorders dock pins'
     echo 'PASS: isolated Wayland shell, context click, launcher, dock drag, workspace navigation, menus and notification reload'
     exit 0
 fi
