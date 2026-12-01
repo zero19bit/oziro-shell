@@ -7,7 +7,6 @@ import Quickshell.Io
 FloatingWindow {
     id: win
     required property var prefs
-    property var screen: null
     signal dismiss()
     title: "Keyboard Shortcuts"
     implicitWidth: 760
