@@ -10,12 +10,12 @@ Scope {
     property bool ready: false
     property var workspaces: []
     property var windows: []
-    property string actionKind: ""
     function publishWindows(next) {
         if (next !== windows) windows = next;
     }
     property string lastError: ""
-    property var targetId: null
+    property var pendingAction: null
+    readonly property bool actionPending: pendingAction !== null
 
     function consume(line) {
         try {
@@ -44,29 +44,33 @@ Scope {
     }
 
     function activate(id) {
-        if (!ready || targetId !== null || !Number.isSafeInteger(id) ||
+        if (!ready || actionPending || !Number.isSafeInteger(id) ||
                 !workspaces.some(w => w.id === id)) return;
-        actionKind = "workspace";
-        targetId = id;
-        lastError = "";
-        actionTimeout.restart();
-        actionSocket.connected = true;
+        sendAction({FocusWorkspace: {reference: {Id: id}}});
     }
 
     function focusWindow(id) {
-        if (!ready || targetId !== null || !Number.isSafeInteger(id) || !windows.some(w => w.id === id)) return;
-        actionKind = "window";
-        targetId = id;
+        if (!ready || actionPending || !Number.isSafeInteger(id) || !windows.some(w => w.id === id)) return;
+        sendAction({FocusWindow: {id: id}});
+    }
+
+    function screenshotArea() {
+        if (!ready || actionPending) return;
+        sendAction({Screenshot: {show_pointer: true, path: null}});
+    }
+
+    function sendAction(action) {
+        pendingAction = action;
         lastError = "";
         actionTimeout.restart();
         actionSocket.connected = true;
     }
 
     function finishAction(error) {
-        if (targetId === null) return;
+        if (!actionPending) return;
         actionTimeout.stop();
         if (error) { lastError = error; console.warn("Oziro Niri action:", error); }
-        targetId = null;
+        pendingAction = null;
         actionSocket.connected = false;
     }
 
@@ -106,9 +110,8 @@ Scope {
         id: actionSocket
         path: backend.socketPath
         onConnectedChanged: {
-            if (connected && backend.targetId !== null) {
-                const action = backend.actionKind === "window" ? {FocusWindow:{id:backend.targetId}} : {FocusWorkspace:{reference:{Id:backend.targetId}}};
-                write(JSON.stringify({Action:action}) + "\n");
+            if (connected && backend.actionPending) {
+                write(JSON.stringify({Action: backend.pendingAction}) + "\n");
                 flush();
             }
         }

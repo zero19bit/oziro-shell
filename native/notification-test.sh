@@ -11,7 +11,7 @@ fi
 # Refuse accidental direct invocation against a bus already serving notifications.
 owner() { busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s org.freedesktop.Notifications; }
 [[ "$(owner)" == "b false" ]] || { echo "Notification owner exists; refusing test" >&2; exit 1; }
-OZIRO_NOTIFICATIONS=1 quickshell -p "$dir" &
+OZIRO_NOTIFICATIONS=1 OZIRO_PRIVATE_BUS=1 OZIRO_NESTED_PREVIEW=1 OZIRO_LOGIN_SESSION=0 quickshell -p "$dir" &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
 trap 'exit 130' INT

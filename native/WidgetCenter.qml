@@ -11,8 +11,8 @@ ShellPopup {
     property bool managing: false
     property string message: ""
     property string memoryValue: "Unavailable"
-    property string memoryDetail: "System RAM"
-    readonly property var cards: prefs.widgetCards.filter(m=>prefs.enabledWidgets.includes(m.id))
+    readonly property var cards: prefs.enabledWidgets.map(id => prefs.widgetCards.find(card => card.id === id)).filter(Boolean)
+    readonly property var options: cards.concat(prefs.widgetCards.filter(card => !prefs.enabledWidgets.includes(card.id)))
     readonly property bool needsMemory: cards.some(m=>m.type==="memory")
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property bool audioReady: Pipewire.ready && sink !== null && sink.audio !== null
@@ -63,7 +63,7 @@ ShellPopup {
                     RowLayout {
                         visible: !win.managing
                         Layout.fillWidth: true
-                        Text { Layout.fillWidth: true; text: "Dashboard"; color: win.prefs.accent; font.bold: true }
+                        Item { Layout.fillWidth: true }
                         Chip { prefs: win.prefs; label: "Refresh RAM"; enabled: win.needsMemory && !memoryProbe.running; onActivated: win.refresh() }
                     }
                     Text { visible: !win.managing && !win.cards.length; text: "No widgets enabled. Open Manage."; color: win.prefs.muted }
@@ -86,15 +86,26 @@ ShellPopup {
                             }
                         }
                     }
-                    Text { visible: win.managing; text: "Enable or disable cards"; color: win.prefs.accent; font.bold: true }
+                    Text { visible: win.managing; text: "Visible widgets and order"; color: win.prefs.accent; font.bold: true }
                     Repeater {
-                        model: win.managing ? win.prefs.widgetCards : []
+                        model: win.managing ? win.options : []
                         delegate: RowLayout {
                             id: option
                             required property var modelData
+                            readonly property int position: win.prefs.enabledWidgets.indexOf(modelData.id)
                             Layout.fillWidth: true
                             Text { Layout.fillWidth: true; text: option.modelData.title; textFormat: Text.PlainText; elide: Text.ElideRight; color: win.prefs.foreground }
-                            Chip { prefs: win.prefs; label: win.prefs.enabledWidgets.includes(option.modelData.id) ? "On" : "Off"; selected: win.prefs.enabledWidgets.includes(option.modelData.id); onActivated: win.prefs.toggleWidget(option.modelData.id) }
+                            Chip {
+                                prefs: win.prefs; label: "↑"; enabled: option.position > 0
+                                Accessible.name: "Move " + option.modelData.title + " up"
+                                onActivated: win.prefs.moveWidget(option.modelData.id, -1)
+                            }
+                            Chip {
+                                prefs: win.prefs; label: "↓"; enabled: option.position >= 0 && option.position < win.cards.length - 1
+                                Accessible.name: "Move " + option.modelData.title + " down"
+                                onActivated: win.prefs.moveWidget(option.modelData.id, 1)
+                            }
+                            Chip { prefs: win.prefs; label: option.position >= 0 ? "On" : "Off"; selected: option.position >= 0; onActivated: win.prefs.toggleWidget(option.modelData.id) }
                             Chip { visible: option.modelData.id.startsWith("user-"); prefs: win.prefs; label: "Remove"; onActivated: win.prefs.removeWidget(option.modelData.id) }
                         }
                     }

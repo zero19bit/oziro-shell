@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Guarded ASUS hardware bridge. Uses asusctl/asusd, never raw EC/sysfs writes."""
+from contextlib import contextmanager
+import fcntl
 import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -175,9 +178,11 @@ def manual_backup_path():
 
 def load_manual_backups():
     path = manual_backup_path()
+    if path.is_symlink():
+        raise RuntimeError("Manual fan backup path is a symlink")
     if not path.exists():
         return {}
-    if path.is_symlink() or path.stat().st_size > 65536:
+    if not path.is_file() or path.stat().st_size > 65536:
         raise RuntimeError("Manual fan backup file is unsafe or too large; refusing to modify it")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -213,6 +218,8 @@ def load_manual_backups():
 
 def save_manual_backups(backups):
     path = manual_backup_path()
+    if path.is_symlink() or path.parent.is_symlink():
+        raise RuntimeError("Manual fan backup path is a symlink")
     if not backups:
         try:
             path.unlink()
@@ -220,10 +227,6 @@ def save_manual_backups(backups):
             pass
         return
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    try:
-        os.chmod(path.parent, 0o700)
-    except OSError:
-        pass
     normalized = {}
     for key, entry in backups.items():
         normalized[key] = {
@@ -240,7 +243,11 @@ def save_manual_backups(backups):
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temp_path, path)
-        os.chmod(path, 0o600)
+        directory = os.open(path.parent, os.O_DIRECTORY | os.O_RDONLY | os.O_CLOEXEC)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
     except Exception:
         try:
             os.close(fd)
@@ -492,6 +499,35 @@ def require_mutation_context():
         raise PermissionError("Hardware changes are available only in the independent Oziro session")
 
 
+@contextmanager
+def mutation_lock(runtime_directory):
+    """Keep hardware and recovery updates serialized across Oziro windows."""
+    parent = Path(runtime_directory)
+    if not parent.is_absolute():
+        raise RuntimeError("Oziro runtime directory is unavailable")
+    info = parent.stat(follow_symlinks=False)
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+        raise RuntimeError("Oziro runtime directory must be private and user-owned")
+    flags = os.O_RDWR | os.O_CREAT | os.O_CLOEXEC | os.O_NOFOLLOW | os.O_NONBLOCK
+    fd = os.open(parent / "oziro-asus-hardware.lock", flags, 0o600)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+            raise RuntimeError("Unsafe ASUS operation lock")
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise RuntimeError("Another Oziro hardware change is still running") from exc
+        yield
+    finally:
+        os.close(fd)
+
+
+def require_curve_without_manual_backup(profile, fan):
+    if profile + "|" + fan in load_manual_backups():
+        raise RuntimeError("Restore the saved curve before editing its settings")
+
+
 def enable_curve(profile, fan, enabled):
     profile, fan = canonical_profile(profile), canonical_fan(fan)
     return run_asusctl([
@@ -505,6 +541,7 @@ def apply_curve(profile, fan, raw_data):
     require_mutation_context()
     profile, fan = canonical_profile(profile), canonical_fan(fan)
     points = parse_curve_argument(raw_data)
+    require_curve_without_manual_backup(profile, fan)
     old = find_curve(query_profile(profile), fan)
     applied, error = write_curve_state(profile, fan, points, old["enabled"])
     if applied:
@@ -525,6 +562,7 @@ def set_curve_enabled(profile, fan, enabled_text):
     profile, fan = canonical_profile(profile), canonical_fan(fan)
     if enabled_text not in ("true", "false"):
         raise ValueError("Enabled state must be true or false")
+    require_curve_without_manual_backup(profile, fan)
     old = find_curve(query_profile(profile), fan)
     wanted = enabled_text == "true"
     if old["enabled"] == wanted:
@@ -751,19 +789,18 @@ def main(argv):
         return self_test()
     if argv == ["probe"]:
         return emit(probe())
+    handlers = {
+        "apply-curve": (apply_curve, 3), "enable-curve": (set_curve_enabled, 3),
+        "set-manual-duty": (set_manual_duty, 3), "restore-previous-curve": (restore_previous_curve, 2),
+        "set-battery-limit": (set_battery_limit, 1),
+    }
+    handler = handlers.get(argv[0]) if argv else None
+    if handler is None or len(argv) - 1 != handler[1]:
+        return emit({"ok": False, "error": "Usage: probe | apply-curve PROFILE FAN DATA | enable-curve PROFILE FAN true|false | set-manual-duty PROFILE FAN 80..100 | restore-previous-curve PROFILE FAN | set-battery-limit 20..100"}, 2)
     try:
-        if len(argv) == 4 and argv[0] == "apply-curve":
-            result = apply_curve(argv[1], argv[2], argv[3])
-        elif len(argv) == 4 and argv[0] == "enable-curve":
-            result = set_curve_enabled(argv[1], argv[2], argv[3])
-        elif len(argv) == 4 and argv[0] == "set-manual-duty":
-            result = set_manual_duty(argv[1], argv[2], argv[3])
-        elif len(argv) == 3 and argv[0] == "restore-previous-curve":
-            result = restore_previous_curve(argv[1], argv[2])
-        elif len(argv) == 2 and argv[0] == "set-battery-limit":
-            result = set_battery_limit(argv[1])
-        else:
-            return emit({"ok": False, "error": "Usage: probe | apply-curve PROFILE FAN DATA | enable-curve PROFILE FAN true|false | set-manual-duty PROFILE FAN 80..100 | restore-previous-curve PROFILE FAN | set-battery-limit 20..100"}, 2)
+        require_mutation_context()
+        with mutation_lock(os.environ.get("XDG_RUNTIME_DIR", "")):
+            result = handler[0](*argv[1:])
         return emit(result)
     except (ValueError, PermissionError, RuntimeError, OSError) as exc:
         return emit({"ok": False, "error": str(exc)}, 1)

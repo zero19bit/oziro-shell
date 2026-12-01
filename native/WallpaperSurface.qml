@@ -5,13 +5,17 @@ import Quickshell.Wayland
 PanelWindow {
     id: win
     required property var prefs
+    signal openMenu(point position)
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: win.prefs.wallpaper.layer === "bottom" ? WlrLayer.Bottom : WlrLayer.Background
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     WlrLayershell.namespace: "oziro-wallpaper"
-    mask: Region {}
     color: win.prefs.wallpaper.color
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: eventPoint => win.openMenu(eventPoint.position)
+    }
     Image {
         anchors.fill: parent
         visible: status === Image.Ready

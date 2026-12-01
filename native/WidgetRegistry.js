@@ -25,11 +25,23 @@ function builtinCards() {
 
 function normalizeEnabled(list, extensions) {
     var all=builtinCards().concat(normalizeExtensions(extensions));
+    if (!Array.isArray(list)) return builtinCards().map(function(card) { return card.id; });
     var result=[];
-    for (var i=0;i<all.length;i++) {
-        if (Array.isArray(list) ? list.indexOf(all[i].id) !== -1 : i<4) result.push(all[i].id);
+    for (var i=0;i<list.length && result.length<all.length;i++) {
+        var id = list[i];
+        if (result.indexOf(id) === -1 && all.some(function(card) { return card.id === id; })) result.push(id);
     }
     return result;
+}
+
+function moveEnabled(list, id, offset) {
+    var from = list.indexOf(id);
+    var to = from + offset;
+    if (from < 0 || (offset !== -1 && offset !== 1) || to < 0 || to >= list.length) return list;
+    var next = list.slice();
+    next[from] = next[to];
+    next[to] = id;
+    return next;
 }
 
 function testManifest(key,value) {
@@ -58,7 +70,11 @@ function selfTest() {
         normalizeEnabled(["clock","bad","clock"],[]).join(",")==="clock",
         normalizeEnabled(["user-power"],[good]).join(",")==="user-power",
         normalizeEnabled([],[]).length===0,
-        normalizeEnabled(undefined,[]).length===4
+        normalizeEnabled(undefined,[]).length===4,
+        normalizeEnabled(["memory","user-power","clock","bad"],[good]).join(",")==="memory,user-power,clock",
+        moveEnabled(["memory","clock","battery"],"clock",-1).join(",")==="clock,memory,battery",
+        moveEnabled(["memory","clock"],"clock",1).join(",")==="memory,clock",
+        moveEnabled(["memory","clock"],"missing",1).join(",")==="memory,clock"
     ];
     var failures=[];
     for(var j=0;j<cases.length;j++) if(!cases[j]) failures.push(j+1);

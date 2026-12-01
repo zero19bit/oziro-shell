@@ -6,15 +6,17 @@ run() { timeout -k 1s 4s "$@" </dev/null; }
 emit() { printf '%s=%s\n' "$1" "$2"; }
 snapshot() {
   local wifi bluetooth light profile profiles
-  wifi="$(run nmcli radio wifi 2>/dev/null)" || wifi=unavailable
-  case "$wifi" in enabled|disabled) ;; *) wifi=unavailable;; esac
-  emit wifi "$wifi"
-  bluetooth="$(run bluetoothctl show 2>/dev/null)" || bluetooth=
-  case "$bluetooth" in
-    *'Powered: yes'*) emit bluetooth enabled;;
-    *'Powered: no'*) emit bluetooth disabled;;
-    *) emit bluetooth unavailable;;
-  esac
+  if [[ "$1" != levels ]]; then
+    wifi="$(run nmcli radio wifi 2>/dev/null)" || wifi=unavailable
+    case "$wifi" in enabled|disabled) ;; *) wifi=unavailable;; esac
+    emit wifi "$wifi"
+    bluetooth="$(run bluetoothctl show 2>/dev/null)" || bluetooth=
+    case "$bluetooth" in
+      *'Powered: yes'*) emit bluetooth enabled;;
+      *'Powered: no'*) emit bluetooth disabled;;
+      *) emit bluetooth unavailable;;
+    esac
+  fi
   light="$(run brightnessctl -c backlight -m info 2>/dev/null)" || light=
   light="$(printf '%s\n' "$light" | awk -F, 'NR==1 && $4 ~ /^[0-9]+%$/ { sub(/%$/,"",$4); print $4 }')"
   if [[ "$light" =~ ^[0-9]{1,3}$ ]] && (( 10#$light <= 100 )); then emit brightness "$light"; else emit brightness unavailable; fi
@@ -36,7 +38,7 @@ if [[ "$action" != status ]]; then
 fi
 rc=0
 case "$action" in
-  status) [[ -z "$value" ]] || exit 2;;
+  status) [[ -z "$value" || "$value" == levels ]] || exit 2;;
   wifi) case "$value" in on|off) run nmcli radio wifi "$value" >/dev/null 2>&1 || rc=1;; *) exit 2;; esac;;
   bluetooth) case "$value" in on|off) run bluetoothctl power "$value" >/dev/null 2>&1 || rc=1;; *) exit 2;; esac;;
   brightness)
@@ -47,6 +49,6 @@ case "$action" in
     case "$value" in power-saver|balanced|performance) run powerprofilesctl set "$value" >/dev/null 2>&1 || rc=1;; *) exit 2;; esac;;
   *) exit 2;;
 esac
-snapshot
+if [[ "$action" == status ]]; then snapshot "$value"; else snapshot levels; fi
 if ((rc)); then emit result failed; else emit result ok; fi
 exit "$rc"

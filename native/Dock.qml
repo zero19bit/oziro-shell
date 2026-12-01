@@ -146,7 +146,7 @@ PanelWindow {
                             if (matches.length) {
                                 let index = matches.findIndex(w => w.is_focused);
                                 dock.niriBackend.focusWindow(matches[(index+1)%matches.length].id);
-                            } else if (entry && !entry.runInTerminal) entry.execute();
+                            } else dock.prefs.launchApplication(entry);
                         }
                     }
                 }

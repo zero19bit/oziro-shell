@@ -7,9 +7,8 @@ import Quickshell.Bluetooth
 ShellPopup {
     id: win
     signal openControls()
-    // The default may be null during initial BlueZ enumeration or adapter removal.
-    readonly property var adapters: Bluetooth.adapters.values
-    readonly property var adapter: Bluetooth.defaultAdapter || (adapters.length ? adapters[0] : null)
+    // The shell and Control Center share the same adapter selection.
+    readonly property var adapter: prefs.bluetoothAdapter
     readonly property bool canChange: !prefs.nestedPreview && Quickshell.env("OZIRO_LOGIN_SESSION") === "1"
     readonly property bool powered: !!adapter && adapter.enabled
     readonly property bool discovering: !!adapter && adapter.discovering
@@ -82,7 +81,7 @@ ShellPopup {
     onAdapterChanged: {
         if (scanAdapter && scanAdapter !== adapter) stopScan();
         if (working && (!adapter || pendingDevice.adapter !== adapter)) finish("Bluetooth adapter changed.");
-        console.info("Oziro Bluetooth: adapter present =", !!adapter, "count =", adapters.length);
+        console.info("Oziro Bluetooth: adapter present =", !!adapter);
     }
     Timer { id: scanTimer; interval: 12000; repeat: false; onTriggered: { win.stopScan(); win.message="Scan complete."; } }
     Timer {
@@ -101,7 +100,7 @@ ShellPopup {
         function onConnectedChanged() { win.reconcile(); }
         function onStateChanged() { win.reconcile(); }
     }
-    Component.onCompleted: console.info("Oziro Bluetooth: panel ready, adapter present =", !!adapter, "count =", adapters.length)
+    Component.onCompleted: console.info("Oziro Bluetooth: panel ready, adapter present =", !!adapter)
     Component.onDestruction: {
         stopScan();
         if (canChange && pendingAction==="pair" && pendingDevice && pendingDevice.pairing) pendingDevice.cancelPair();

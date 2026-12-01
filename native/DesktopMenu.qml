@@ -1,0 +1,29 @@
+import QtQuick
+import QtQuick.Layouts
+
+ShellPopup {
+    id: win
+    signal openLauncher()
+    signal openSettings()
+    signal openWallpaper()
+    signal openWidgets()
+    signal captureArea()
+    menuWidth: 250
+    menuHeight: 244
+
+    Rectangle {
+        x: win.bodyX; y: win.bodyY; width: win.bodyWidth; height: win.bodyHeight
+        color: win.prefs.popupColor; border.color: win.prefs.outline; radius: 14
+        focus: true
+        Keys.onEscapePressed: win.dismiss()
+        ColumnLayout {
+            anchors.fill: parent; anchors.margins: 8; spacing: 3
+            MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Applications"; onActivated: win.openLauncher() }
+            MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Change wallpaper"; onActivated: win.openWallpaper() }
+            MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Widgets"; onActivated: win.openWidgets() }
+            MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Capture area"; enabled: win.prefs.canCapture; onActivated: win.captureArea() }
+            MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "System settings"; onActivated: win.openSettings() }
+            Item { Layout.fillHeight: true }
+        }
+    }
+}

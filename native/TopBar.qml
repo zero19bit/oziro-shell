@@ -12,7 +12,8 @@ PanelWindow {
     signal openLauncher()
     signal openControls()
     signal openNotifications()
-    signal openWidgets()
+    signal openCalendar()
+    signal openTray()
     signal openPower()
     signal openSettings()
     readonly property var monitor: !niriBackend.enabled && screen ? Hyprland.monitorFor(screen) : null
@@ -63,7 +64,7 @@ PanelWindow {
                         PanelChip {
                             required property var modelData
                             prefs: bar.prefs; label: modelData.name || String(modelData.idx); kind: "workspace"
-                            selected: modelData.is_active; enabled: bar.niriBackend.ready && bar.niriBackend.targetId === null
+                            selected: modelData.is_active; enabled: bar.niriBackend.ready && !bar.niriBackend.actionPending
                             onActivated: bar.niriBackend.activate(modelData.id)
                         }
                     }
@@ -71,7 +72,7 @@ PanelWindow {
             }
             Item { Layout.fillWidth: true }
             
-            StatusButton { prefs: bar.prefs; glyph: "network"; label: "Network settings"; visible: bar.width >= 620; enabled: !bar.prefs.panelOnly; onActivated: bar.openControls() }
+            StatusButton { prefs: bar.prefs; glyph: "network"; label: "Wi-Fi · " + bar.prefs.wifiStatus; visible: bar.width >= 620; enabled: !bar.prefs.panelOnly; onActivated: bar.openControls() }
             StatusButton { prefs: bar.prefs; glyph: "bell"; label: "Notifications (" + bar.prefs.notificationCount + ")"; visible: bar.width >= 540; enabled: !bar.prefs.panelOnly; onActivated: bar.openNotifications() }
             StatusButton {
                 prefs: bar.prefs; glyph: bar.audioReady && !bar.sink.audio.muted ? "sound" : "mute"
@@ -88,7 +89,8 @@ PanelWindow {
                 Text { text: bar.prefs.batteryPercent+"%"; color: bar.prefs.foreground; font.pixelSize: 12; visible: bar.width>=650 }
             }
             StatusButton { prefs: bar.prefs; glyph: "controls"; label: "Control Center"; enabled: !bar.prefs.panelOnly; onActivated: bar.openControls() }
-            PanelChip { prefs: bar.prefs; label: bar.clockText; visible: bar.width >= 520; enabled: !bar.prefs.panelOnly; onActivated: bar.openWidgets() }
+            PanelChip { prefs: bar.prefs; label: "Tray"; visible: bar.width >= 660; enabled: !bar.prefs.panelOnly; onActivated: bar.openTray() }
+            PanelChip { prefs: bar.prefs; label: bar.clockText; enabled: !bar.prefs.panelOnly; onActivated: bar.openCalendar() }
         }
     }
 }

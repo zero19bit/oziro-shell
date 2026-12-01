@@ -3,12 +3,11 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.UPower
 
-// One verified power-source state for all surfaces. Unknown is not AC.
 Scope {
     id: engine
-    property string source: "unknown"
-    property string rawSource: "unknown"
-    property bool pending: false
+    property string fallbackSource: "unknown"
+    readonly property bool monitorRunning: !!UPower.displayDevice && UPower.displayDevice.ready
+    readonly property string source: monitorRunning ? (UPower.onBattery ? "battery" : "ac") : fallbackSource
     readonly property var battery: {
         const aggregate = UPower.displayDevice;
         if (aggregate && aggregate.ready && aggregate.isLaptopBattery && aggregate.isPresent) return aggregate;
@@ -16,65 +15,32 @@ Scope {
             if (device.ready && device.isLaptopBattery && device.isPresent) return device;
         return null;
     }
-    readonly property int percentage: battery ? Math.round(battery.percentage * 100) : -1
-    readonly property bool monitorRunning: watcher.running
+    readonly property int percentage: battery && battery.percentage >= 0 && battery.percentage <= 1
+        ? Math.round(battery.percentage * 100) : -1
     readonly property bool checking: snapshot.running
     function refresh() {
-        if (snapshot.running) { pending = true; return; }
-        pending = false;
-        rawSource = "unknown";
-        snapshot.running = true;
+        if (!monitorRunning && !snapshot.running) snapshot.running = true;
     }
-    function schedule() {
-        if (!debounce.running) debounce.start();
+    onMonitorRunningChanged: {
+        fallbackSource = "unknown";
+        if (!monitorRunning) refresh();
     }
     Process {
         id: snapshot
         command: ["timeout","-k","1s","4s","busctl","--system","get-property","org.freedesktop.UPower","/org/freedesktop/UPower","org.freedesktop.UPower","OnBattery"]
-        stdout: SplitParser {
-            onRead: data => {
-                const value = data.trim();
-                if (value === "b true") engine.rawSource = "battery";
-                else if (value === "b false") engine.rawSource = "ac";
-            }
-        }
+        stdout: StdioCollector { id: reply }
         stderr: StdioCollector {}
-        onExited: (code,status) => {
-            const next = code === 0 ? engine.rawSource : "unknown";
-            if (engine.source !== next) console.info("Oziro power source:", next);
-            engine.source = next;
-            if (engine.pending) engine.schedule();
+        onExited: code => {
+            const value = code === 0 ? reply.text.trim() : "";
+            engine.fallbackSource = value === "b true" ? "battery" : value === "b false" ? "ac" : "unknown";
         }
     }
-    Process {
-        id: watcher
-        command: ["stdbuf","-oL","upower","--monitor"]
-        stdout: SplitParser { onRead: data => engine.schedule() }
-        stderr: StdioCollector {}
-        onExited: (code,status) => { engine.schedule(); }
-    }
-    Timer {
-        id: debounce
-        interval: 300
-        repeat: false
-        onTriggered: engine.refresh()
-    }
-    // Slow reconciliation handles missed events, daemon restart or monitor failure.
+    // Reconcile only while an actual fallback source is available.
     Timer {
         interval: 30000
         repeat: true
-        running: true
-        onTriggered: {
-            if (!watcher.running) watcher.running = true;
-            engine.refresh();
-        }
+        running: !engine.monitorRunning && engine.fallbackSource !== "unknown"
+        onTriggered: engine.refresh()
     }
-    Connections {
-        target: UPower
-        function onOnBatteryChanged() { engine.schedule(); }
-    }
-    Component.onCompleted: {
-        watcher.running = true;
-        refresh();
-    }
+    Component.onCompleted: refresh()
 }

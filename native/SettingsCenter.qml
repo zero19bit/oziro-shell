@@ -20,6 +20,9 @@ FloatingWindow {
     signal openLock()
     signal openPower()
     signal openNotifications()
+    signal openLauncher()
+    signal openMonitor()
+    signal captureArea()
     property string section: "Appearance"
     title: "System Settings"
     implicitWidth: 840
@@ -41,11 +44,11 @@ FloatingWindow {
                 }
                 Text { text: "System"; color: win.prefs.muted; font.pixelSize: 11; Layout.topMargin: 12 }
                 Repeater {
-                    model: ["Devices","Power & Security","Apps & Widgets","About"]
+                    model: ["Devices","Power & Security","Apps & Widgets","Notifications","About"]
                     MenuRow { required property string modelData; Layout.fillWidth: true; prefs: win.prefs; label: modelData; selected: win.section===modelData; onActivated: win.section=modelData }
                 }
                 Item { Layout.fillHeight: true }
-                Text { text: "Oziro 0.9.25"; color: win.prefs.muted; font.pixelSize: 11 }
+                Text { text: win.prefs.revision; color: win.prefs.muted; font.pixelSize: 11 }
             }
         }
         Rectangle { Layout.fillHeight: true; Layout.preferredWidth: 1; color: win.prefs.outline }
@@ -119,8 +122,12 @@ FloatingWindow {
                         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Oziro login: tap to click, two-finger right click and natural scrolling. Host desktop input settings remain unchanged."; color: win.prefs.muted }
                         Text { Layout.fillWidth: true; text: "Screenshot shortcuts (Oziro login)"; color: win.prefs.foreground; font.weight: Font.Medium }
                         Text { Layout.fillWidth: true; text: "Print / Super+Shift+S  ·  Select area\nCtrl+Print / Super+Shift+3  ·  Focused screen\nAlt+Print / Super+Shift+4  ·  Focused window"; color: win.prefs.muted; wrapMode: Text.WordWrap }
+                        MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Capture an area"; enabled: win.prefs.canCapture; trailing: "›"; onActivated: win.captureArea() }
                         MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Manage keyboard shortcuts"; trailing: "›"; onActivated: win.openShortcuts() }
                         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Custom app shortcuts are stored in Oziro's own configuration and do not modify the host desktop."; color: win.prefs.muted }
+                        SectionLabel { prefs: win.prefs; label: "DISPLAY" }
+                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: win.screen ? win.screen.name + " · " + win.screen.width + " × " + win.screen.height + " logical px" : "Output details unavailable"; textFormat: Text.PlainText; color: win.prefs.foreground }
+                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Display arrangement, Night Light and mouse/touchpad remapping have no Oziro controls in this edition."; color: win.prefs.muted }
                     }
                     ColumnLayout {
                         visible: win.section==="Power & Security"; Layout.fillWidth: true; spacing: 12
@@ -128,22 +135,38 @@ FloatingWindow {
                         Flow { Layout.fillWidth: true; spacing: 6; Repeater { model: ["adaptive","balanced","eco"]; Chip { required property string modelData; prefs: win.prefs; label: modelData; selected: win.prefs.energyMode===modelData; onActivated: win.prefs.selectEnergyMode(modelData) } } }
                         MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Battery and energy"; trailing: "›"; onActivated: win.openEnergy() }
                         MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Command Center"; trailing: "›"; onActivated: win.openFans() }
+                        MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "System Monitor"; trailing: "›"; onActivated: win.openMonitor() }
                         MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Lock Screen"; trailing: "›"; enabled: !win.prefs.nestedPreview; onActivated: win.openLock() }
                         MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Power menu"; trailing: "›"; onActivated: win.openPower() }
                         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Automatic lock and sleep are not implemented."; color: win.prefs.muted }
                     }
                     ColumnLayout {
                         visible: win.section==="Apps & Widgets"; Layout.fillWidth: true; spacing: 8
+                        MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Application launcher and favorites"; trailing: "›"; onActivated: win.openLauncher() }
                         MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Widgets"; trailing: "›"; onActivated: win.openWidgets() }
                         MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "System Tray"; trailing: "›"; onActivated: win.openTray() }
-                        MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Notifications"; trailing: "›"; onActivated: win.openNotifications() }
+                    }
+                    ColumnLayout {
+                        visible: win.section === "Notifications"; Layout.fillWidth: true; spacing: 10
+                        RowLayout {
+                            Text { Layout.fillWidth: true; text: "Do not disturb"; color: win.prefs.foreground }
+                            Switch { Accessible.name: "Do not disturb"; enabled: !!win.prefs.notificationBackend; checked: win.prefs.quietNotifications; onToggled: win.prefs.quietNotifications = checked }
+                        }
+                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: win.prefs.notificationBackend ? "History is kept in this session's memory." : "Notification service unavailable in this session."; color: win.prefs.muted }
+                        MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Open Notification Center"; trailing: "›"; onActivated: win.openNotifications() }
                     }
                     ColumnLayout {
                         visible: win.section==="About"; Layout.fillWidth: true; spacing: 10
                         Text { text: "Oziro"; color: win.prefs.foreground; font.pixelSize: 32; font.weight: Font.DemiBold }
-                        Text { text: "Desktop Environment 0.9.26"; color: win.prefs.foreground; font.pixelSize: 16 }
+                        Text { text: "Festival Showcase · " + win.prefs.revision; color: win.prefs.foreground; font.pixelSize: 16 }
                         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: win.prefs.loginSession ? "Independent experimental login" : win.prefs.nestedPreview ? "Development preview" : "Existing desktop session"; color: win.prefs.muted }
-                        Text { text: "Wayland · Niri · Quickshell"; color: win.prefs.muted }
+                        Text { text: "University of Tabriz · Harekat Festival"; color: win.prefs.muted }
+                        SectionLabel { prefs: win.prefs; label: "SESSION" }
+                        Text { text: win.prefs.compositorReady ? "Niri IPC connected" : "Niri IPC unavailable"; color: win.prefs.foreground }
+                        Text { text: "QML · Quickshell · Wayland"; color: win.prefs.muted }
+                        SectionLabel { prefs: win.prefs; label: "QUICK START" }
+                        MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Find and launch applications"; trailing: "›"; onActivated: win.openLauncher() }
+                        MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Choose your theme and accent"; trailing: "›"; onActivated: win.openAppearance() }
                     }
                 }
             }

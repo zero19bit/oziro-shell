@@ -16,9 +16,43 @@ ShellPopup {
     signal openTray()
     signal openLock()
     signal openPower()
+    signal openMonitor()
     SystemControls { id: sys }
     readonly property var sink: Pipewire.defaultAudioSink
     readonly property bool audioReady: Pipewire.ready && sink !== null && sink.audio !== null
+    readonly property var microphone: Pipewire.defaultAudioSource
+    readonly property bool microphoneReady: Pipewire.ready && microphone !== null && microphone.audio !== null
+    readonly property bool bluetoothOn: !!prefs.bluetoothAdapter && prefs.bluetoothAdapter.enabled
+    property string changedRadio: ""
+    property bool requestedRadioOn: false
+    property string radioMessage: ""
+    PwObjectTracker { objects: win.microphone ? [win.microphone] : [] }
+
+    function toggleRadio(radio) {
+        if (prefs.nestedPreview || verifyRadio.running) return;
+        if (radio === "Wi-Fi" && prefs.wifiAvailable && !prefs.wifiBlocked) {
+            requestedRadioOn = !prefs.wifiOn;
+            prefs.setWifiEnabled(requestedRadioOn);
+        } else if (radio === "Bluetooth" && prefs.bluetoothAdapter) {
+            requestedRadioOn = !bluetoothOn;
+            prefs.bluetoothAdapter.enabled = requestedRadioOn;
+        } else return;
+        changedRadio = radio;
+        radioMessage = "Checking " + radio + "…";
+        verifyRadio.restart();
+    }
+
+    Timer {
+        id: verifyRadio
+        interval: 2000
+        onTriggered: {
+            const wifi = win.changedRadio === "Wi-Fi";
+            const available = wifi ? win.prefs.wifiAvailable && !win.prefs.wifiBlocked : !!win.prefs.bluetoothAdapter;
+            const actual = wifi ? win.prefs.wifiOn : win.bluetoothOn;
+            win.radioMessage = available && actual === win.requestedRadioOn
+                ? "" : win.changedRadio + " state change could not be confirmed";
+        }
+    }
     menuWidth: Math.min(500, screen ? Math.max(1, screen.width - 24) : 500)
     menuHeight: Math.min(660, screen ? Math.max(1, screen.height - win.prefs.popupMargin - 36) : 660)
     Rectangle {
@@ -60,25 +94,25 @@ ShellPopup {
                             prefs: win.prefs
                             label: "Wi-Fi"
                             glyph: "wifi"
-                            detail: sys.wifi
-                            selected: sys.wifi === "enabled"
-                            enabled: !win.prefs.nestedPreview && !sys.busy && sys.wifi !== "unavailable"
-                            onActivated: sys.request("wifi", sys.wifi === "enabled" ? "off" : "on")
+                            detail: win.prefs.wifiStatus
+                            selected: win.prefs.wifiOn
+                            enabled: !win.prefs.nestedPreview && !verifyRadio.running && win.prefs.wifiAvailable && !win.prefs.wifiBlocked
+                            onActivated: win.toggleRadio("Wi-Fi")
                         }
                         QuickToggle {
                             Layout.fillWidth: true
                             prefs: win.prefs
                             label: "Bluetooth"
                             glyph: "bluetooth"
-                            detail: sys.bluetooth
-                            selected: sys.bluetooth === "enabled"
-                            enabled: !win.prefs.nestedPreview && !sys.busy && sys.bluetooth !== "unavailable"
-                            onActivated: sys.request("bluetooth", sys.bluetooth === "enabled" ? "off" : "on")
+                            detail: win.prefs.bluetoothStatus
+                            selected: win.bluetoothOn
+                            enabled: !win.prefs.nestedPreview && !verifyRadio.running && !!win.prefs.bluetoothAdapter
+                            onActivated: win.toggleRadio("Bluetooth")
                         }
                     }
                     MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Wi-Fi networks"; trailing: "›"; onActivated: win.openWifi() }
-                        MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Bluetooth devices"; trailing: "›"; onActivated: win.openBluetooth() }
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: sys.message; color: win.prefs.muted; font.pixelSize: 11 }
+                    MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Bluetooth devices"; trailing: "›"; onActivated: win.openBluetooth() }
+                    Text { Layout.fillWidth: true; visible: win.radioMessage !== ""; wrapMode: Text.WordWrap; text: win.radioMessage; color: win.prefs.muted; font.pixelSize: 11 }
                     SectionLabel { prefs: win.prefs; label: "DISPLAY & SOUND" }
                     Rectangle {
                         id: levels
@@ -108,7 +142,7 @@ ShellPopup {
                             }
                             RowLayout {
                                 Text { Layout.fillWidth: true; text: "Audio output"; color: win.prefs.foreground; font.weight: Font.Medium }
-                                Text { text: win.audioReady ? Math.round(win.sink.audio.volume*100) + "%" : "Unavailable"; color: win.prefs.muted }
+                                Text { text: !win.audioReady ? "Unavailable" : win.sink.audio.muted ? "Muted" : Math.round(win.sink.audio.volume*100) + "%"; color: win.prefs.muted }
                             }
                             RowLayout {
                                 Layout.fillWidth: true
@@ -120,7 +154,21 @@ ShellPopup {
                                     value: win.audioReady ? Math.min(1, win.sink.audio.volume) : 0
                                     onMoved: { if (win.audioReady) win.sink.audio.volume = value; }
                                 }
-                                Chip { prefs: win.prefs; enabled: !win.prefs.nestedPreview && win.audioReady; label: enabled && win.sink.audio.muted ? "Unmute" : "Mute"; onActivated: { if (enabled) win.sink.audio.muted = !win.sink.audio.muted; } }
+                                Chip { prefs: win.prefs; enabled: !win.prefs.nestedPreview && win.audioReady; label: win.audioReady && win.sink.audio.muted ? "Unmute" : "Mute"; onActivated: { if (enabled) win.sink.audio.muted = !win.sink.audio.muted; } }
+                            }
+                            RowLayout {
+                                Text { Layout.fillWidth: true; text: "Microphone"; color: win.prefs.foreground; font.weight: Font.Medium }
+                                Text {
+                                    text: !win.microphoneReady ? "Unavailable" : win.microphone.audio.muted ? "Muted" : "Unmuted"
+                                    color: win.prefs.muted
+                                }
+                                Chip {
+                                    prefs: win.prefs
+                                    label: win.microphoneReady && win.microphone.audio.muted ? "Unmute" : "Mute"
+                                    Accessible.name: label + " microphone"
+                                    enabled: !win.prefs.nestedPreview && win.microphoneReady
+                                    onActivated: win.microphone.audio.muted = !win.microphone.audio.muted
+                                }
                             }
                         }
                     }
@@ -154,11 +202,13 @@ ShellPopup {
                         }
                     }
                     Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "System profiles and Oziro effects are separate."; color: win.prefs.muted; font.pixelSize: 11 }
+                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: sys.message; color: win.prefs.muted; font.pixelSize: 11 }
                     Flow {
                         Layout.fillWidth: true; spacing: 6
                         Chip { prefs: win.prefs; label: "Reduce effects"; selected: win.prefs.eco; onActivated: win.prefs.selectEnergyMode(win.prefs.eco ? "balanced" : "eco") }
                         Chip { prefs: win.prefs; label: "Auto on battery"; enabled: win.prefs.energyMode === "adaptive"; selected: win.prefs.autoEco; onActivated: win.prefs.autoEco = !win.prefs.autoEco }
                         Chip { prefs: win.prefs; label: win.prefs.dockSuspended ? "Dock paused" : "Dock"; selected: win.prefs.dockEnabled; onActivated: win.prefs.dockEnabled = !win.prefs.dockEnabled }
+                        Chip { prefs: win.prefs; label: "Do not disturb"; selected: win.prefs.quietNotifications; enabled: !!win.prefs.notificationBackend; onActivated: win.prefs.quietNotifications = !win.prefs.quietNotifications }
                     }
                     Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: (win.prefs.eco ? "Eco rendering · " : "Standard rendering · ") + win.prefs.energyReason; color: win.prefs.muted; font.pixelSize: 11 }
                 }
@@ -171,6 +221,7 @@ ShellPopup {
                 Chip { prefs: win.prefs; label: "Command"; onActivated: win.openFans() }
                 Chip { prefs: win.prefs; label: "Widgets"; onActivated: win.openWidgets() }
                 Chip { prefs: win.prefs; label: "Tray"; onActivated: win.openTray() }
+                Chip { prefs: win.prefs; label: "Monitor"; onActivated: win.openMonitor() }
                 Chip { prefs: win.prefs; label: "Power"; onActivated: win.openPower() }
             }
         }

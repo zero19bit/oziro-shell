@@ -48,6 +48,7 @@ ShellPopup {
                 delegate: Rectangle {
                     id: card
                     required property var modelData
+                    readonly property string category: typeof modelData.hints.category === "string" ? modelData.hints.category.slice(0, 60) : ""
                     width: list.width
                     height: contents.implicitHeight + 22
                     radius: 12
@@ -57,7 +58,7 @@ ShellPopup {
                         x: 11; y: 11; width: parent.width-22
                         spacing: 5
                         RowLayout {
-                            Text { Layout.fillWidth: true; text: card.modelData.appName.slice(0,100); textFormat: Text.PlainText; elide: Text.ElideRight; color: win.prefs.accent; font.pixelSize: 12 }
+                            Text { Layout.fillWidth: true; text: card.modelData.appName.slice(0,100) + (card.category ? " · " + card.category : ""); textFormat: Text.PlainText; elide: Text.ElideRight; color: win.prefs.accent; font.pixelSize: 12 }
                             Chip { prefs: win.prefs; label: "×"; Accessible.name: "Dismiss notification"; onActivated: card.modelData.dismiss() }
                         }
                         Text { Layout.fillWidth: true; text: card.modelData.summary.slice(0,250); textFormat: Text.PlainText; wrapMode: Text.Wrap; font.bold: true; color: win.prefs.foreground; maximumLineCount: 3; elide: Text.ElideRight }

@@ -14,7 +14,8 @@ FloatingWindow {
     implicitHeight: 700
     minimumSize: Qt.size(640,480)
     color: prefs.popupColor
-    onClosed: dismiss()
+    property bool closeAfterAction: false
+    onClosed: { if (asusAction.running) closeAfterAction = true; else dismiss(); }
     property string page: "Overview"
     property var sample: null
     property string sensorStatus: "Reading hardware…"
@@ -93,7 +94,7 @@ FloatingWindow {
     function runAsusAction(args) {
         if (!canChange || asusBusy) return;
         asusOutputReceived=false;
-        asusAction.command=["/usr/bin/timeout","-k","1s","20s","/usr/bin/python","-I",Quickshell.shellPath("asus-hardware.py")].concat(args);
+        asusAction.command=["/usr/bin/timeout","-k","1s","50s","/usr/bin/python","-I",Quickshell.shellPath("asus-hardware.py")].concat(args);
         asusAction.running=true;
     }
     function receiveAsus(line) {
@@ -113,14 +114,10 @@ FloatingWindow {
             if (result.ok) {
                 asusStatus=result.message || "Hardware setting saved";
                 if (result.action==="apply_curve") discardCurrentDraft();
-                if (result.action==="set_manual_duty" || result.action==="restore_previous_curve") {
-                    Qt.callLater(()=>win.refreshAsus());
-                }
                 if (result.action==="set_battery_limit") {
                     batteryLimitDraft=result.batteryLimit;
                     batteryLimitDirty=false;
                 }
-                Qt.callLater(()=>win.refreshAsus());
             } else {
                 asusStatus=result.error || "Hardware action failed";
             }
@@ -130,12 +127,12 @@ FloatingWindow {
         }
     }
     function applyCurve() {
-        if (!dirty || !draftValid || !canChange || asusBusy) return;
+        if (!dirty || !draftValid || !canChange || asusBusy || currentManualBackup) return;
         const data=shownPoints.map(p=>p.temp+"c:"+p.pwm).join(",");
         runAsusAction(["apply-curve",curveProfile,curveFan.toLowerCase(),data]);
     }
     function setCurveEnabled() {
-        if (!currentCurve || dirty || !canChange || asusBusy) return;
+        if (!currentCurve || dirty || !canChange || asusBusy || currentManualBackup) return;
         runAsusAction(["enable-curve",curveProfile,curveFan.toLowerCase(),currentCurve.enabled?"false":"true"]);
     }
     function setManualDuty() {
@@ -175,7 +172,7 @@ FloatingWindow {
         stderr: StdioCollector {}
         onExited: (code,status) => {
             if (code!==0 && !win.asusOutputReceived) win.asusStatus="ASUS hardware action failed or timed out";
-            if (code!==0) Qt.callLater(()=>win.refreshAsus());
+            if (win.closeAfterAction) win.dismiss(); else Qt.callLater(()=>win.refreshAsus());
         }
     }
     Process {
@@ -190,7 +187,7 @@ FloatingWindow {
     Rectangle {
         anchors.fill: parent
         color: win.prefs.popupColor
-        Keys.onEscapePressed: win.dismiss()
+        Keys.onEscapePressed: { if (!asusAction.running) win.dismiss(); }
         focus: true
         RowLayout {
             anchors.fill: parent; spacing: 0
@@ -228,7 +225,7 @@ FloatingWindow {
                         Text { Layout.fillWidth: true; text: win.sample ? win.sample.model || "Unknown hardware" : "Detecting hardware…"; color: win.prefs.muted; textFormat: Text.PlainText; elide: Text.ElideRight; font.pixelSize: 12 }
                     }
                     Chip { prefs: win.prefs; label: "Refresh"; enabled: !sensor.running && !sys.busy && !win.asusBusy; onActivated: { win.refresh(); win.refreshAsus(); sys.request("status",""); } }
-                    Chip { prefs: win.prefs; label: "×"; Accessible.name: "Close Command Center"; onActivated: win.dismiss() }
+                    Chip { prefs: win.prefs; label: "×"; Accessible.name: "Close Command Center"; enabled: !asusAction.running; onActivated: win.dismiss() }
                 }
                 ScrollView {
                     id: scroll
@@ -413,9 +410,9 @@ FloatingWindow {
                             RowLayout {
                                 Layout.fillWidth: true
                                 Chip { prefs: win.prefs; label: "Discard"; enabled: win.dirty; onActivated: win.discardCurrentDraft() }
-                                Chip { prefs: win.prefs; label: win.currentCurve && win.currentCurve.enabled ? "Disable curve" : "Enable curve"; selected: !!(win.currentCurve && win.currentCurve.enabled); enabled: !!win.currentCurve && !win.dirty && win.canChange && !win.asusBusy; onActivated: win.setCurveEnabled() }
+                                Chip { prefs: win.prefs; label: win.currentCurve && win.currentCurve.enabled ? "Disable curve" : "Enable curve"; selected: !!(win.currentCurve && win.currentCurve.enabled); enabled: !!win.currentCurve && !win.dirty && win.canChange && !win.asusBusy && !win.currentManualBackup; onActivated: win.setCurveEnabled() }
                                 Item { Layout.fillWidth: true }
-                                Chip { prefs: win.prefs; label: "Save curve"; enabled: win.dirty && win.draftValid && win.canChange && !win.asusBusy; onActivated: win.applyCurve() }
+                                Chip { prefs: win.prefs; label: "Save curve"; enabled: win.dirty && win.draftValid && win.canChange && !win.asusBusy && !win.currentManualBackup; onActivated: win.applyCurve() }
                             }
                             Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: win.dirty && !win.draftValid ? win.prefs.warning : win.prefs.muted; text: win.dirty && !win.draftValid ? "Invalid curve: use exactly eight points, temperatures up to 100 °C, and non-decreasing temperature and fan duty." : "Saving writes only through asusctl/asusd. The previous enabled state is preserved; the helper reads back the result and attempts rollback on failure. No direct EC or sysfs writes." }
                         }
@@ -494,7 +491,7 @@ FloatingWindow {
                                     +"\nasusd service: "+(win.asusState && win.asusState.daemonActive===true?"active":win.asusState && win.asusState.daemonActive===false?"inactive":"unknown")
                                     +"\nFan curves: "+(win.asusState && win.asusState.fanCurveSupported?"supported by CLI":"not confirmed")
                                     +"\nBattery threshold: "+(win.asusState && win.asusState.batterySupported?"supported":"not confirmed")
-                                    +"\nReadable hwmon curves: "+win.curves.length
+                                    +"\nReadable hwmon curves: "+(win.sample ? win.sample.curves.length : 0)
                             }
                             Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: win.prefs.muted; text: win.asusStatus }
                             SectionLabel { prefs: win.prefs; label: "NOT YET IMPLEMENTED" }

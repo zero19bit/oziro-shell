@@ -1,4 +1,5 @@
 // Development only: no Ryoku includes, no host autostart or session integration.
+screenshot-path null
 input {
     touchpad {
         tap

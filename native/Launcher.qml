@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
+import "LauncherModel.js" as Applications
 
 ShellPopup {
     id: win
@@ -11,17 +12,25 @@ ShellPopup {
     signal openControls()
     alignment: "center"
     menuWidth: Math.min(620, screen ? screen.width - 24 : 620)
-    menuHeight: Math.min(480, screen ? screen.height - 140 : 480)
-    readonly property var catalog: DesktopEntries.applications.values.filter(a => !a.noDisplay && !a.runInTerminal)
+    menuHeight: 510
+    property string view: "All"
+    readonly property var catalog: DesktopEntries.applications.values.filter(a => !a.noDisplay && !a.runInTerminal && a.command.length)
         .sort((a,b) => a.name.localeCompare(b.name))
+    readonly property var categories: Applications.categories.filter(category =>
+        catalog.some(entry => Applications.matchesCategory(entry, category)))
     readonly property var entries: {
-        const query = search.text.trim().toLowerCase()
-        return !query ? catalog : catalog.filter(a => (a.name + " " + a.genericName + " " + a.keywords.join(" ")).toLowerCase().includes(query))
+        const shown = view === "All" ? catalog : Applications.orderById(catalog,
+            view === "Favorites" ? prefs.pinnedApps : prefs.recentApps);
+        const category = view === "All" ? categories[categoryPicker.currentIndex] : null;
+        return Applications.filter(shown, search.text, category || Applications.categories[0]);
     }
     function launch(entry) {
-        if (!entry) return
-        entry.execute()
-        win.dismiss()
+        if (prefs.launchApplication(entry)) win.dismiss();
+    }
+    function selectView(name) {
+        view = name;
+        results.currentIndex = 0;
+        search.forceActiveFocus();
     }
     Rectangle {
         focus: true
@@ -59,6 +68,25 @@ ShellPopup {
                 Keys.onReturnPressed: win.launch(win.entries[results.currentIndex])
                 Component.onCompleted: forceActiveFocus()
             }
+            Flow {
+                Layout.fillWidth: true; spacing: 6
+                Repeater {
+                    model: ["All", "Favorites", "Recent"]
+                    Chip {
+                        required property string modelData
+                        prefs: win.prefs; label: modelData; selected: win.view === modelData
+                        onActivated: win.selectView(modelData)
+                    }
+                }
+                ComboBox {
+                    id: categoryPicker
+                    visible: win.view === "All" && win.categories.length > 1
+                    width: 154; height: 34
+                    Accessible.name: "Application category"
+                    model: win.categories.map(category => category.label)
+                    onActivated: { results.currentIndex = 0; search.forceActiveFocus(); }
+                }
+            }
             ListView {
                 id: results
                 Layout.fillWidth: true
@@ -78,7 +106,11 @@ ShellPopup {
                     onClicked: win.launch(modelData)
                     background: Rectangle { radius: 11; color: app.highlighted || app.hovered ? win.prefs.hoverColor : "transparent"; border.width: app.highlighted ? 1 : 0; border.color: win.prefs.accent }
                     contentItem: RowLayout {
-                        Image { Layout.preferredWidth: 30; Layout.preferredHeight: 30; source: Quickshell.iconPath(app.modelData.icon, "application-x-executable"); sourceSize.width: 32; sourceSize.height: 32; cache: false }
+                        Image {
+                            Layout.preferredWidth: 30; Layout.preferredHeight: 30
+                            source: String(Quickshell.iconPath(app.modelData.icon, true)) || Qt.resolvedUrl("dock-apps.svg")
+                            sourceSize: Qt.size(32, 32)
+                        }
                         Text { text: app.modelData.name; textFormat: Text.PlainText; color: win.prefs.foreground; font.pixelSize: 15; elide: Text.ElideRight; Layout.fillWidth: true }
                         Chip {
                             prefs: win.prefs
@@ -91,7 +123,14 @@ ShellPopup {
                     }
                 }
             }
-            Text { text: win.entries.length ? win.entries.length + " applications · Enter to launch" : "No matching graphical applications"; color: win.prefs.muted; font.pixelSize: 12 }
+            Text {
+                text: win.entries.length ? win.entries.length + " applications · Enter to launch"
+                    : search.text.trim() ? "No matching applications"
+                    : win.view === "Recent" ? "Applications launched in this session appear here"
+                    : win.view === "Favorites" ? "Pin an application to add it to Favorites"
+                    : "No graphical applications in this category"
+                color: win.prefs.muted; font.pixelSize: 12; Layout.fillWidth: true; elide: Text.ElideRight
+            }
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: win.prefs.outline }
             Flow {
                 Layout.fillWidth: true; spacing: 6

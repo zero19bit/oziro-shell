@@ -11,10 +11,14 @@ PanelWindow {
     property bool dismissBlocked: false
     property int menuWidth: 430
     property int menuHeight: 480
+    property point contextPosition: Qt.point(-1, -1)
     readonly property int bodyWidth: Math.max(1, Math.min(menuWidth, width-20))
     readonly property int bodyHeight: Math.max(1, Math.min(menuHeight, height-prefs.popupMargin-10))
-    readonly property int bodyX: alignment==="left" ? 10 : alignment==="center" ? Math.round((width-bodyWidth)/2) : width-bodyWidth-12
-    readonly property int bodyY: prefs.layoutMode==="bottom" ? height-prefs.popupMargin-bodyHeight : prefs.popupMargin
+    readonly property int bodyX: contextPosition.x >= 0 ? Math.max(8, Math.min(contextPosition.x, width-bodyWidth-8))
+        : alignment==="left" ? 10 : alignment==="center" ? Math.round((width-bodyWidth)/2) : width-bodyWidth-12
+    readonly property int bodyY: contextPosition.y >= 0
+        ? Math.max(prefs.popupMargin, Math.min(contextPosition.y, height-bodyHeight-prefs.popupMargin))
+        : prefs.layoutMode==="bottom" ? height-prefs.popupMargin-bodyHeight : prefs.popupMargin
     signal dismiss()
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore

@@ -4,8 +4,6 @@ import Quickshell.Io
 
 Scope {
     id: sys
-    property string wifi: "unavailable"
-    property string bluetooth: "unavailable"
     property int brightness: -1
     property string profile: "unavailable"
     property var profiles: []
@@ -16,18 +14,14 @@ Scope {
         if (Quickshell.env("OZIRO_NESTED_PREVIEW") === "1" && action !== "status") { message = "Hardware changes disabled in nested preview"; return; }
         profiles = [];
         message = action === "status" ? "Refreshing…" : "Applying…";
-        runner.command = ["bash", Quickshell.shellPath("system-controls.sh"), action, value || ""];
+        runner.command = ["bash", Quickshell.shellPath("system-controls.sh"), action, action === "status" ? "levels" : value || ""];
         runner.running = true;
     }
     function consume(line) {
         const eq = line.indexOf("=");
         if (eq < 0) return;
         const key = line.slice(0,eq), value = line.slice(eq+1).trim();
-        if (key === "wifi" || key === "bluetooth") {
-            if (["enabled","disabled","unavailable"].includes(value)) {
-                if (key === "wifi") wifi = value; else bluetooth = value;
-            }
-        } else if (key === "brightness") {
+        if (key === "brightness") {
             brightness = /^\d{1,3}$/.test(value) && Number(value) <= 100 ? Number(value) : -1;
         } else if (key === "profile") {
             profile = ["power-saver","balanced","performance"].includes(value) ? value : "unavailable";

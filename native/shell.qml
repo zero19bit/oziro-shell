@@ -2,21 +2,41 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Bluetooth
+import Quickshell.Networking as Network
 import Quickshell.Services.Pipewire
 import "EnergyPolicy.js" as EnergyPolicy
 import "WidgetRegistry.js" as WidgetRegistry
 import "WallpaperPolicy.js" as WallpaperPolicy
 import "ThemeIdentity.js" as Identity
+import "LauncherModel.js" as Applications
 
 ShellRoot {
     id: shell
+    readonly property string revision: "0.9.26-festival.1"
     // Explicit user-session IPC reload, independent of the filesystem watcher.
     IpcHandler {
         target: "oziroDev"
-        function revision(): string { return "0.9.26-shortcuts.1"; }
+        function revision(): string { return shell.revision; }
         function reload(): void { Qt.callLater(() => Quickshell.reload(false)); }
     }
-    Component.onCompleted: console.info("Oziro runtime: 0.9.26-shortcuts.1")
+    IpcHandler {
+        target: "oziroMenu"
+        function show(name: string): bool {
+            if (!Object.prototype.hasOwnProperty.call(shell.menus, name) || name === "desktop") return false;
+            const output = shell.focusedOutput();
+            if (!output) return false;
+            if (output.popup !== name) output.toggle(name);
+            return output.popup === name;
+        }
+        function dismiss(): bool {
+            const output = shell.activeMenuOutput || shell.focusedOutput();
+            if (!output) return false;
+            output.closePopup();
+            return output.popup === "";
+        }
+    }
+    Component.onCompleted: console.info("Oziro runtime:", revision)
     property bool commandOpen: false
     function openCommandCenter() {
         if (panelOnly) return;
@@ -105,10 +125,15 @@ ShellRoot {
     readonly property var widgetCards: WidgetRegistry.builtinCards().concat(widgetExtensions)
     readonly property string widgetClock: Qt.formatDateTime(clock.date, clock24Hour ? "HH:mm" : "h:mm AP")
     readonly property string widgetDate: Qt.formatDateTime(clock.date, "dddd, MMM d")
+    readonly property date today: clock.date
     function toggleWidget(id) {
         if (!widgetCards.some(m => m.id === id)) return;
         const next = enabledWidgets.includes(id) ? enabledWidgets.filter(x=>x!==id) : enabledWidgets.concat([id]);
         settings.setWidgetConfig(widgetExtensions,next);
+    }
+    function moveWidget(id, offset) {
+        const next = WidgetRegistry.moveEnabled(enabledWidgets, id, offset);
+        if (next !== enabledWidgets) settings.setWidgetConfig(widgetExtensions, next);
     }
     function installWidget(text) {
         if (typeof text !== "string" || text.length > 512) return "Manifest too long";
@@ -141,6 +166,13 @@ ShellRoot {
         if (pinnedApps.includes(id)) pinnedApps = pinnedApps.filter(value => value !== id);
         else if (pinnedApps.length < 12) pinnedApps = pinnedApps.concat([id]);
     }
+    property var recentApps: []
+    function launchApplication(entry) {
+        if (!entry || entry.runInTerminal || !entry.command.length) return false;
+        entry.execute();
+        recentApps = Applications.recordRecent(recentApps, entry.id);
+        return true;
+    }
     readonly property string settingsStatus: settings.status
     readonly property bool loginSession: Quickshell.env("OZIRO_LOGIN_SESSION") === "1"
     readonly property bool nestedPreview: Quickshell.env("OZIRO_NESTED_PREVIEW") === "1"
@@ -158,8 +190,10 @@ ShellRoot {
     readonly property color selectedText: accentLuminance > 0.179 ? "#000000" : "#ffffff"
     readonly property color muted: identity.muted
     readonly property color outline: identity.outline
-    readonly property bool notificationRequested: !panelOnly && (Quickshell.env("OZIRO_NOTIFICATIONS") === "1" || (Quickshell.env("OZIRO_LOGIN_SESSION") === "1" && Quickshell.env("OZIRO_NESTED_PREVIEW") !== "1"))
-    property bool quietNotifications: false
+    readonly property color warning: theme === "light" ? "#9b3429" : "#ffab93"
+    readonly property bool notificationRequested: !panelOnly && ((loginSession && !nestedPreview)
+        || (Quickshell.env("OZIRO_NOTIFICATIONS") === "1" && Quickshell.env("OZIRO_PRIVATE_BUS") === "1"))
+    property alias quietNotifications: settings.quietNotifications
     property int openMenuCount: 0
     property var activeMenuOutput: null
     readonly property var notificationBackend: notificationLoader.item
@@ -167,36 +201,69 @@ ShellRoot {
     Loader {
         id: notificationLoader
         active: shell.notificationRequested
-        source: active ? Qt.resolvedUrl("NotificationBackend.qml") : ""
+        sourceComponent: NotificationBackend { quiet: shell.quietNotifications }
     }
     NiriBackend { id: niri }
+    readonly property bool canCapture: niri.ready && !niri.actionPending
+    readonly property bool compositorReady: niri.ready
+    readonly property var wifiDevices: Network.Networking.devices.values.filter(device => device.type === Network.DeviceType.Wifi)
+    readonly property bool wifiAvailable: wifiDevices.length > 0 && Network.Networking.backend === Network.NetworkBackendType.NetworkManager
+    readonly property bool wifiBlocked: wifiAvailable && !Network.Networking.wifiHardwareEnabled
+    readonly property bool wifiOn: wifiAvailable && !wifiBlocked && Network.Networking.wifiEnabled
+    readonly property string wifiStatus: !wifiAvailable ? "Unavailable" : wifiBlocked ? "Hardware blocked"
+        : !wifiOn ? "Off" : wifiDevices.some(device => device.connected) ? "Connected" : "On · disconnected"
+    readonly property var bluetoothAdapter: Bluetooth.defaultAdapter || Bluetooth.adapters.values[0] || null
+    readonly property string bluetoothStatus: !bluetoothAdapter ? "Unavailable" : !bluetoothAdapter.enabled ? "Off"
+        : bluetoothAdapter.devices.values.some(device => device.connected) ? "Connected" : "On · disconnected"
+    function setWifiEnabled(enabled) {
+        if (!nestedPreview && wifiAvailable && !wifiBlocked) Network.Networking.wifiEnabled = enabled;
+    }
     SystemClock { id: clock; precision: SystemClock.Minutes }
     PwObjectTracker { objects: Pipewire.defaultAudioSink ? [Pipewire.defaultAudioSink] : [] }
+    readonly property var menus: ({
+        appearance: "ThemeStudio.qml", bluetooth: "BluetoothCenter.qml", calendar: "CalendarCenter.qml",
+        controls: "ControlCenter.qml", desktop: "DesktopMenu.qml", energy: "EnergyCenter.qml",
+        launcher: "Launcher.qml", lock: "LockCenter.qml", monitor: "SystemMonitor.qml", notifications: "NotificationCenter.qml",
+        power: "PowerCenter.qml", settings: "SettingsCenter.qml", shortcuts: "ShortcutCenter.qml",
+        tray: "TrayCenter.qml", wallpaper: "WallpaperCenter.qml", widgets: "WidgetCenter.qml", wifi: "WifiCenter.qml"
+    })
+    function focusedOutput() {
+        const scopes = outputs.instances;
+        const workspace = niri.workspaces.find(w => w.is_focused);
+        return (workspace && scopes.find(output => output.modelData.name === workspace.output)) || scopes[0] || null;
+    }
     Variants {
+        id: outputs
         model: Quickshell.screens
         Scope {
             id: output
             required property var modelData
             property string popup: ""
             property int popupEpoch: 0
-            property bool transientOpen: popup !== "" && popup !== "settings"
+            property bool transientOpen: popup !== "" && !isWindow(popup)
             onTransientOpenChanged: shell.openMenuCount = Math.max(0,shell.openMenuCount+(transientOpen ? 1 : -1))
             Component.onDestruction: { if (transientOpen) shell.openMenuCount = Math.max(0,shell.openMenuCount-1); if (shell.activeMenuOutput === output) shell.activeMenuOutput = null; }
-            function toggle(name) {
+            function isWindow(name) { return name === "settings" || name === "shortcuts" || name === "monitor"; }
+            function toggle(name, position) {
                 if (shell.panelOnly || (popupLoader.item && popupLoader.item.dismissBlocked === true)) return;
                 if (popup === name) { closePopup(); return; }
-                if (name !== "settings" && shell.activeMenuOutput && shell.activeMenuOutput !== output) {
+                if (!isWindow(name) && shell.activeMenuOutput && shell.activeMenuOutput !== output) {
                     shell.activeMenuOutput.closePopup();
                     if (shell.activeMenuOutput) return;
                 }
                 if (shell.activeMenuOutput === output) shell.activeMenuOutput = null;
-                if (name !== "settings") shell.activeMenuOutput = output;
+                if (!isWindow(name)) shell.activeMenuOutput = output;
                 popupEpoch++;
                 popup = name;
                 if (name === "wifi") console.info("Oziro Wi-Fi: opening panel");
                 if (name === "bluetooth") console.info("Oziro Bluetooth: opening panel");
-                popupLoader.setSource(Qt.resolvedUrl(name === "bluetooth" ? "BluetoothCenter.qml" : name === "wifi" ? "WifiCenter.qml" : name === "launcher" ? "Launcher.qml" : name === "notifications" ? "NotificationCenter.qml" : name === "settings" ? "SettingsCenter.qml" : name === "shortcuts" ? "ShortcutCenter.qml" : name === "appearance" ? "ThemeStudio.qml" : name === "power" ? "PowerCenter.qml" : name === "energy" ? "EnergyCenter.qml" : name === "widgets" ? "WidgetCenter.qml" : name === "wallpaper" ? "WallpaperCenter.qml" : name === "tray" ? "TrayCenter.qml" : name === "lock" ? "LockCenter.qml" : "ControlCenter.qml"),
-                                      {screen: output.modelData, prefs: shell});
+                const properties = {screen: output.modelData, prefs: shell};
+                if (position) properties.contextPosition = position;
+                popupLoader.setSource(Qt.resolvedUrl(shell.menus[name]), properties);
+            }
+            function navigate(name) {
+                const epoch = popupEpoch;
+                Qt.callLater(() => { if (popupEpoch === epoch) toggle(name); });
             }
             function closePopup() {
                 if (popupLoader.item && popupLoader.item.dismissBlocked === true) return;
@@ -208,7 +275,10 @@ ShellRoot {
             Loader {
                 active: shell.wallpaper.enabled && !shell.panelOnly && Quickshell.env("OZIRO_DISABLE_WALLPAPER") !== "1"
                 sourceComponent: Component {
-                    WallpaperSurface { screen: output.modelData; prefs: shell }
+                    WallpaperSurface {
+                        screen: output.modelData; prefs: shell
+                        onOpenMenu: position => output.toggle("desktop", position)
+                    }
                 }
             }
             TopBar {
@@ -220,13 +290,14 @@ ShellRoot {
                 onOpenLauncher: output.toggle("launcher")
                 onOpenControls: output.toggle("controls")
                 onOpenNotifications: output.toggle("notifications")
-                onOpenWidgets: output.toggle("widgets")
+                onOpenCalendar: output.toggle("calendar")
+                onOpenTray: output.toggle("tray")
                 onOpenPower: output.toggle("power")
                 onOpenSettings: output.toggle("settings")
             }
             Loader {
                 id: popupLoader
-                onLoaded: { if (output.popup === "wifi") console.info("Oziro Wi-Fi: panel loaded"); if (output.popup === "bluetooth") console.info("Oziro Bluetooth: panel loaded"); }
+                onLoaded: console.info("Oziro menu opened:", output.popup)
                 onStatusChanged: {
                     if (status === Loader.Error) {
                         console.warn("Oziro menu load failed:", output.popup);
@@ -262,20 +333,30 @@ ShellRoot {
                     const epoch = output.popupEpoch;
                     Qt.callLater(() => { if (output.popupEpoch === epoch) output.closePopup(); });
                 }
-                function onOpenSettings() { Qt.callLater(() => output.toggle("settings")); }
-                function onOpenShortcuts() { Qt.callLater(() => output.toggle("shortcuts")); }
-                function onOpenAppearance() { Qt.callLater(() => output.toggle("appearance")); }
-                function onOpenPower() { Qt.callLater(() => output.toggle("power")); }
+                function onOpenLauncher() { output.navigate("launcher"); }
+                function onOpenSettings() { output.navigate("settings"); }
+                function onOpenShortcuts() { output.navigate("shortcuts"); }
+                function onOpenAppearance() { output.navigate("appearance"); }
+                function onOpenPower() { output.navigate("power"); }
+                function onOpenMonitor() { output.navigate("monitor"); }
                 function onOpenFans() { const epoch=output.popupEpoch; Qt.callLater(() => { if (output.popupEpoch !== epoch) return; output.closePopup(); if (output.popup === "") shell.openCommandCenter(); }); }
-                function onOpenEnergy() { Qt.callLater(() => output.toggle("energy")); }
-                function onOpenWidgets() { Qt.callLater(() => output.toggle("widgets")); }
-                function onOpenWallpaper() { Qt.callLater(() => output.toggle("wallpaper")); }
-                function onOpenTray() { Qt.callLater(() => output.toggle("tray")); }
-                function onOpenLock() { Qt.callLater(() => output.toggle("lock")); }
-                function onOpenNotifications() { Qt.callLater(() => output.toggle("notifications")); }
-                function onOpenControls() { Qt.callLater(() => output.toggle("controls")); }
-                function onOpenBluetooth() { const epoch = output.popupEpoch; Qt.callLater(() => { if (output.popupEpoch === epoch) output.toggle("bluetooth"); }); }
-                function onOpenWifi() { const epoch = output.popupEpoch; Qt.callLater(() => { if (output.popupEpoch === epoch) output.toggle("wifi"); }); }
+                function onOpenEnergy() { output.navigate("energy"); }
+                function onOpenWidgets() { output.navigate("widgets"); }
+                function onOpenWallpaper() { output.navigate("wallpaper"); }
+                function onOpenTray() { output.navigate("tray"); }
+                function onOpenLock() { output.navigate("lock"); }
+                function onOpenNotifications() { output.navigate("notifications"); }
+                function onOpenControls() { output.navigate("controls"); }
+                function onOpenBluetooth() { output.navigate("bluetooth"); }
+                function onOpenWifi() { output.navigate("wifi"); }
+                function onCaptureArea() {
+                    const epoch = output.popupEpoch;
+                    Qt.callLater(() => {
+                        if (output.popupEpoch !== epoch) return;
+                        output.closePopup();
+                        if (!output.popup) niri.screenshotArea();
+                    });
+                }
             }
         }
     }

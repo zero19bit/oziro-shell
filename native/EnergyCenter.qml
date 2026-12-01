@@ -67,7 +67,7 @@ ShellPopup {
                         Chip { prefs: win.prefs; label: "Pause dock on battery in Eco"; selected: win.prefs.suspendDockOnBattery; onActivated: win.prefs.suspendDockOnBattery = !win.prefs.suspendDockOnBattery }
                     }
                     Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: win.prefs.foreground; text: "Dock: " + (!win.prefs.dockEnabled ? "Disabled in settings" : win.prefs.dockSuspended ? "Paused by energy policy" : "Enabled") }
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: win.prefs.muted; text: "Power source: " + win.prefs.powerLabel + " · " + (win.prefs.powerChecking ? "Checking…" : win.prefs.powerMonitorRunning ? "Event monitor running" : "Waiting for monitor retry") }
+                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: win.prefs.muted; text: "Power source: " + win.prefs.powerLabel + " · " + (win.prefs.powerChecking ? "Checking…" : win.prefs.powerMonitorRunning ? "UPower events" : "On-demand system query") }
                     RowLayout {
                         Layout.fillWidth: true
                         Chip { prefs: win.prefs; label: "Run policy self-test"; onActivated: {
