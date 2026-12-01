@@ -60,8 +60,12 @@ if [[ "${1:-}" == --inside ]]; then
     host_input windowfocus "$window"
     host_input mousemove --window "$window" 250 260 click 3
     eventually grep -q 'Oziro menu opened: desktop' "$report/quickshell.log" || fail 'desktop context menu'
+    sleep 0.3
     screenshot 02-desktop-menu
-    ipc oziroMenu dismiss
+    host_input mousemove --window "$window" 315 393 click 1
+    sleep 0.45
+    screenshot 02-native-capture
+    host_input key Escape
 
     menu launcher
     sleep 0.25
@@ -113,6 +117,21 @@ if [[ "${1:-}" == --inside ]]; then
         menu "$surface"
         case "$surface" in monitor) sleep 3.4;; *) sleep 0.45;; esac
         screenshot "$surface"
+        case "$surface" in
+            controls)
+                host_input mousemove --window "$window" 970 626 click 1
+                eventually grep -q 'Oziro Command Center: window loaded' "$report/quickshell.log" || fail 'open Command Center'
+                sleep 0.65
+                screenshot command-center
+                host_input key Alt+q
+                ;;
+            appearance)
+                host_input mousemove --window "$window" 936 333 click 1
+                sleep 0.6
+                screenshot aurora
+                host_input mousemove --window "$window" 782 333 click 1
+                ;;
+        esac
     done
     ipc oziroMenu dismiss
 
@@ -124,6 +143,7 @@ if [[ "${1:-}" == --inside ]]; then
     sleep 0.2
     screenshot 05-notification-toast
     menu notifications
+    sleep 0.45
     screenshot 06-notification-history
     ipc oziroMenu dismiss
     sleep 0.2
@@ -132,7 +152,14 @@ if [[ "${1:-}" == --inside ]]; then
     eventually owns_notifications || fail 'notification ownership after reload'
     eventually exactly_one_notification || fail 'one retained notification after reload'
     menu notifications
+    sleep 0.45
     screenshot 07-notification-history-after-reload
+    host_input mousemove --window "$window" 900 135 click 1
+    notify-send --app-name=Oziro 'While Do Not Disturb is on' 'The message is retained in history.'
+    exactly_two_notifications() { ipc oziroDev notificationCount | grep -qx 2; }
+    eventually exactly_two_notifications || fail 'history still receives notifications under Do Not Disturb'
+    sleep 0.45
+    screenshot 08-do-not-disturb
 
     if grep -En 'Failed to load configuration|menu load failed|Binding loop|TypeError:|ReferenceError:|Unable to assign|built against Qt .* updated' "$report/quickshell.log"; then
         fail 'QML runtime diagnostic'
