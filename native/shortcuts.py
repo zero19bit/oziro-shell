@@ -133,14 +133,21 @@ def config_directory(create=False):
         if not directory.is_dir() or info.st_uid != os.getuid():
             raise PermissionError("Oziro config directory has an unexpected owner or type")
         os.chmod(directory, 0o700)
+    else:
+        if directory.is_symlink():
+            raise PermissionError("Oziro config directory must not be a symbolic link")
+        if directory.exists() and not directory.is_dir():
+            raise PermissionError("Oziro config path is not a directory")
     return directory
 
 
 def read_entries():
     path = config_directory() / "shortcuts.kdl"
+    if path.is_symlink():
+        raise PermissionError("Shortcut file must not be a symbolic link")
     if not path.exists():
         return []
-    if path.is_symlink() or not path.is_file():
+    if not path.is_file():
         raise PermissionError("Shortcut file must be a regular user-owned file")
     info = path.stat()
     if info.st_uid != os.getuid() or info.st_size > 65536:
@@ -160,7 +167,7 @@ def require_mutation_context():
 
 
 def atomic_write(path, content):
-    if path.exists() and (path.is_symlink() or not path.is_file()):
+    if path.is_symlink() or (path.exists() and not path.is_file()):
         raise PermissionError("Refusing to replace a non-regular shortcut file")
     fd, temporary = tempfile.mkstemp(prefix=".shortcuts-", suffix=".tmp", dir=str(path.parent))
     try:
