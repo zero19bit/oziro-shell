@@ -41,3 +41,13 @@ The React/TypeScript frontend and the Rust core/GTK host are the earlier archite
 - The panel clock opened Widgets. Its wallpaper could not receive a desktop context click. Niri already owned the working screenshot bindings, so an on-screen entry can reuse Niri.
 - Quick settings queried both radios on open and after actions. The Bluetooth manager already had an event-driven adapter. Audio output had tracking but there was no microphone control. Power-source reconciliation started a CLI watcher even when native UPower events were available.
 - Native audit passed at `580d4e5`. The helper checks yielded Wi-Fi 24/24, fan telemetry 17/17, ASUS 33/33 and shortcuts 17/17. `preflight.sh` reported missing Wayland, an IPC socket and Quickshell in the initial executor environment. `live-update.sh --check` reported no compatible installed copy.
+
+## Festival changes to the runtime map
+
+- Top bar and Control Center share Quickshell's native Wi-Fi and Bluetooth state. The PipeWire microphone tracker lives in the Control Center popup. Backlight and system profile queries use the bounded existing helper.
+- UPower readiness and events drive the shared power state. A read-only D-Bus query is available when the native device is not ready. Linux desktop power permission remains with logind.
+- The shell routes panel, dock, wallpaper and user-level `oziroMenu` IPC requests to the same menu loader. The focused workspace identifies the output for IPC requests. Niri receives typed workspace, window focus and area screenshot requests via its existing socket.
+- The launcher model reads graphical desktop entry metadata and shares favorites with the dock's ordered pins. Preferences keep pin and widget order and Do Not Disturb using the original JSON version. Recent launches, window state and notifications stay in memory.
+- System Monitor samples `/proc` while its window is visible and queries root storage and DRM inventory on open and refresh. Fan controls continue through `asusctl`; the runtime lock serializes bridge mutations across windows.
+
+The provider APIs and screenshot options are described in [Quickshell's versioned type reference](https://quickshell.org/docs/v0.3.2/types/) and [Niri's IPC documentation](https://github.com/niri-wm/niri/wiki/IPC).

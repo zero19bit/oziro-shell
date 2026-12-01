@@ -1,6 +1,10 @@
 # Oziro Desktop
 Project Context and Development Status
 
+## Active festival edition
+
+The `festival-showcase` branch builds the native `native/` QML shell on Niri and Quickshell 0.3.2 for the University of Tabriz Harekat Festival. Start with the [festival handbook](docs/festival-showcase/README.md) for the architecture, setup, test evidence and demonstration. The React, Rust and GTK information below describes the earlier implementation.
+
 ## 1. Vision
 
 Oziro Desktop is a fully custom Linux Desktop Environment

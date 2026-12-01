@@ -1,0 +1,18 @@
+# Feature inventory
+
+| Area | Festival workflow | Provider or limit |
+| --- | --- | --- |
+| Panel and desktop | Workspaces, focused window title, clock and calendar, tray, battery, sound, notifications and wallpaper context menu. | Niri supplies per-output workspace/window data. Right-click acts on exposed Oziro wallpaper. The tray displays applications that register StatusNotifier items. |
+| Dock | Pinned and running apps, launch, focus/cycle windows, hover feedback, fallback icons, magnification and scrolling overflow. | Running windows are scoped to each output. Pin or unpin through the launcher. Drag pins to reorder them when the dock fits on the output. |
+| Launcher | Keyboard search, graphical desktop entry categories, favorites and the 12 most recent Oziro launches. | Favorites share the dock pin list. Recent entries stay in shell memory. Terminal-only desktop entries require a terminal launcher with working field-code expansion. |
+| Connectivity | Live Wi-Fi radio, hardware block and association, Bluetooth adapter and connection state, dedicated network/device managers. | NetworkManager and BlueZ. Wi-Fi join supports saved profiles and open or WPA2/WPA3 personal networks. Enterprise, hidden, WEP and OWE flows are outside current support. PIN/passkey Bluetooth pairing may require a separate agent. |
+| Audio, display and power | PipeWire output level/mute and default microphone mute, backlight controls, system profile, charger and battery. | A backlight or profile provider must be present. Those values are checked on open, refresh and write. The validated session mode controls which actions are available. Night Light, display arrangement and input remapping have no native controls here. |
+| Settings and Theme Studio | Themes, accent, panel and dock layout, clock, effects, built-in or local wallpaper, notification preferences, device links and About. | Version 1 JSON stores compatible preferences. App defaults are managed through the desktop's existing tools. |
+| Notifications | Toast, in-memory history, categories supplied by the app, dismissal and persistent Do Not Disturb. | Oziro owns the freedesktop name on its private session bus. History is capped at 40 entries. Nested mode requires the explicit notification option. |
+| Widgets | Clock, battery, audio and memory tiles. Enable, disable, reorder, install and remove validated declarative cards. | Order follows the stored ID list. RAM is collected while the dashboard is open, with manual refresh. |
+| Screenshots | Area capture from the desktop context menu or Settings. Niri keeps its keyboard bindings for area, focused screen and focused window. | Niri runs the screenshot interface. The nested compositor uses clipboard capture by default. |
+| System Monitor | Aggregate CPU utilization, RAM, root filesystem and detected DRM devices. | CPU and RAM refresh every three seconds while visible. Storage and GPU data are snapshots. VRAM is shown only when the driver exposes both counters. |
+| Shortcuts | List and edit up to 24 Oziro application shortcuts in the independent session. | The helper writes an Oziro-only Niri include after validation. The editor remains read-only in nested preview. |
+| ASUS Command Center | Hardware and capability overview, telemetry, curves, charge limit and explicitly restored fixed PWM duty. | Guarded independent-session `asusctl` operations. Fixed duty controls PWM, while measured RPM comes from sensors. Real writes require target-laptop acceptance. |
+
+About includes a quick-start path. Clipboard history and an automatic welcome window were deferred to preserve the scope of the festival build. The [test report](TEST-REPORT.md) records which parts of each workflow were exercised.

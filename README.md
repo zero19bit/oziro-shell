@@ -1,6 +1,10 @@
 # Oziro Desktop
 
-> **Native v2 development branch:** active prototype is `native/` (QML / Quickshell, Niri first), milestone 0.9.19. The older React/Rust implementation is described below for historical context and is not the active v2 runtime. Start with the [native v2 handbook](docs/native-v2/README.md) and [native runtime notes](native/README.md).
+**Harekat Festival edition:** [setup, evidence and demo](docs/festival-showcase/README.md) for `festival-showcase`.
+
+The festival runtime lives in `native/` and uses QML, Quickshell and Niri. For earlier native milestones, see the [native v2 handbook](docs/native-v2/README.md) and [native runtime notes](native/README.md).
+
+## Earlier React and Rust implementation
 
 Oziro is an independent Linux desktop environment, initially targeting Arch Linux, Wayland, and Hyprland.
 
