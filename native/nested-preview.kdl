@@ -1,5 +1,8 @@
 // Development only: no Ryoku includes, no host autostart or session integration.
 screenshot-path null
+hotkey-overlay {
+    skip-at-startup
+}
 input {
     touchpad {
         tap

@@ -32,7 +32,7 @@ if [[ "${1:-}" == --inside ]]; then
         eventually test -s "$file" || fail "screenshot $1"
     }
     menu() {
-        ipc oziroMenu show "$1" | grep -qw true || fail "IPC menu $1"
+        ipc oziroMenu show --name "$1" | grep -qw true || fail "IPC menu $1"
         eventually grep -q "Oziro menu opened: $1" "$report/quickshell.log" || fail "load menu $1"
     }
 
@@ -67,6 +67,14 @@ if [[ "${1:-}" == --inside ]]; then
     terminal_opened() { niri msg --json windows | jq -e 'any(.[]; .app_id == "oziro-showcase-terminal")' >/dev/null; }
     eventually terminal_opened || fail 'keyboard launcher opened native terminal'
     screenshot 04-running-app
+    workspace_id() { niri msg --json workspaces | jq -er '.[] | select(.is_focused) | .id'; }
+    original_workspace=$(workspace_id)
+    host_input key Alt+Down
+    workspace_moved() { [[ $(workspace_id) != "$original_workspace" ]]; }
+    eventually workspace_moved || fail 'keyboard workspace navigation'
+    host_input key Alt+Up
+    workspace_restored() { [[ $(workspace_id) == "$original_workspace" ]]; }
+    eventually workspace_restored || fail 'workspace return'
 
     for surface in calendar controls wifi bluetooth settings appearance widgets monitor tray shortcuts energy; do
         menu "$surface"
@@ -122,6 +130,14 @@ niri validate --config "$native/session-candidate.kdl"
 bash "$native/audit-check.sh" | tee "$report/audit.txt"
 python -B -m unittest discover -s "$native/tests" -p 'test_*.py' 2>&1 | tee "$report/python-tests.txt"
 node --test "$native/tests/desktop-models.test.cjs" | tee "$report/js-tests.txt"
+mkdir -- "$work/preferences-config"
+cp -- "$native"/{Preferences.qml,WallpaperPolicy.js,WidgetRegistry.js} "$work/preferences-config/"
+cp -- "$native/tests/preferences-test.qml" "$work/preferences-config/shell.qml"
+for phase in write read; do
+    env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software OZIRO_NESTED_PREVIEW=0 OZIRO_LOGIN_SESSION=0 \
+        OZIRO_TEST_PREFS_PHASE="$phase" XDG_STATE_HOME="$work/persistence" \
+        timeout 10s quickshell -p "$work/preferences-config" --no-color 2>&1 | tee -a "$report/preferences.txt"
+done
 
 Xvfb -displayfd 3 -screen 0 1440x900x24 -nolisten tcp -noreset 3>"$work/display" > "$report/xvfb.log" 2>&1 &
 x_pid=$!

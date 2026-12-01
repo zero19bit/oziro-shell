@@ -9,7 +9,7 @@ ShellPopup {
     signal openWidgets()
     signal captureArea()
     menuWidth: 250
-    menuHeight: 244
+    menuHeight: 202
 
     Rectangle {
         x: win.bodyX; y: win.bodyY; width: win.bodyWidth; height: win.bodyHeight
