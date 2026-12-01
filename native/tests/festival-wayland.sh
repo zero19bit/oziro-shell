@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# CI smoke test in an isolated Xvfb + nested Niri + private session bus.
+set -euo pipefail
+native="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
+[[ $(id -u) -ne 0 ]] || { echo "Use an unprivileged test user" >&2; exit 1; }
+
+if [[ "${1:-}" == --inside ]]; then
+    report=$2
+    shell_pid=
+    finish() {
+        local status=$?
+        [[ -z "$shell_pid" ]] || kill "$shell_pid" 2>/dev/null || true
+        printf '%s\n' "$status" > "$report/wayland-status"
+        niri msg action quit --skip-confirmation >/dev/null 2>&1 || true
+    }
+    trap finish EXIT
+
+    fail() { printf 'FAIL: %s\n' "$*" >&2; tail -n 60 "$report/quickshell.log" >&2; exit 1; }
+    ipc() { quickshell -p "$native" ipc call "$@"; }
+    eventually() {
+        for ((attempt=0; attempt<100; attempt++)); do
+            if "$@"; then return; fi
+            sleep 0.1
+        done
+        return 1
+    }
+    screenshot() {
+        local file="$report/$1.png"
+        niri msg action screenshot-screen --path "$file"
+        eventually test -s "$file" || fail "screenshot $1"
+    }
+    menu() {
+        ipc oziroMenu show "$1" | grep -qw true || fail "IPC menu $1"
+        eventually grep -q "Oziro menu opened: $1" "$report/quickshell.log" || fail "load menu $1"
+    }
+
+    export QT_QPA_PLATFORM=wayland XDG_SESSION_TYPE=wayland
+    export OZIRO_NESTED_PREVIEW=1 OZIRO_LOGIN_SESSION=0 OZIRO_NOTIFICATIONS=1 OZIRO_PRIVATE_BUS=1
+    started=$(date +%s%N)
+    quickshell -p "$native" -n --no-color --log-times > "$report/quickshell.log" 2>&1 &
+    shell_pid=$!
+    revision() { ipc oziroDev revision 2>/dev/null | grep -q 'festival'; }
+    eventually revision || fail 'shell IPC readiness'
+    printf 'Shell IPC ready in %s ms\n' "$(( ($(date +%s%N) - started) / 1000000 ))" > "$report/performance.txt"
+    niri msg --json outputs > "$report/outputs.json"
+    bash "$native/preflight.sh" > "$report/preflight.txt"
+    bash "$native/measure.sh" "$shell_pid" idle 12 >> "$report/performance.txt" &
+    measurement=$!
+    screenshot 01-desktop
+    wait "$measurement"
+
+    window=$(xdotool search --onlyvisible --name '[Nn]iri' | head -n 1)
+    xdotool windowfocus "$window"
+    xdotool mousemove --window "$window" 250 260 click 3
+    eventually grep -q 'Oziro menu opened: desktop' "$report/quickshell.log" || fail 'desktop context menu'
+    screenshot 02-desktop-menu
+    ipc oziroMenu dismiss
+
+    menu launcher
+    xdotool type 'Showcase Terminal'
+    sleep 0.3
+    screenshot 03-launcher
+    xdotool key Return
+    terminal_opened() { niri msg --json windows | jq -e 'any(.[]; .app_id == "oziro-showcase-terminal")' >/dev/null; }
+    eventually terminal_opened || fail 'keyboard launcher opened native terminal'
+    screenshot 04-running-app
+
+    for surface in calendar controls wifi bluetooth settings appearance widgets monitor tray shortcuts energy; do
+        menu "$surface"
+        case "$surface" in monitor) sleep 3.4;; *) sleep 0.45;; esac
+        screenshot "$surface"
+    done
+    ipc oziroMenu dismiss
+
+    owns_notifications() { busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s org.freedesktop.Notifications | grep -qx 'b true'; }
+    eventually owns_notifications || fail 'notification ownership on private bus'
+    notify-send --app-name=Oziro --category=im.received 'Showcase message' 'Delivered on the isolated session bus.'
+    screenshot 05-notification-toast
+    menu notifications
+    screenshot 06-notification-history
+    ipc oziroDev reload
+    sleep 1
+    eventually owns_notifications || fail 'notification ownership after reload'
+    menu notifications
+    screenshot 07-notification-history-after-reload
+
+    if grep -En 'Failed to load configuration|menu load failed|Binding loop|TypeError:|ReferenceError:|Unable to assign' "$report/quickshell.log"; then
+        fail 'QML runtime diagnostic'
+    fi
+    if find "$XDG_STATE_HOME" -name '*preferences.json' -print -quit | grep -q .; then fail 'preview persisted preferences'; fi
+    echo 'PASS: isolated Wayland shell, context click, application launch, menu loads and notification ownership'
+    exit 0
+fi
+
+[[ $# -eq 1 ]] || { echo "Usage: $0 EVIDENCE_DIR" >&2; exit 2; }
+report=$(realpath "$1")
+[[ -d "$report" && -w "$report" ]]
+work=$(mktemp -d)
+x_pid=
+cleanup() {
+    [[ -z "$x_pid" ]] || kill "$x_pid" 2>/dev/null || true
+    rm -rf -- "$work"
+}
+trap cleanup EXIT
+export XDG_RUNTIME_DIR="$work/run" XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" XDG_STATE_HOME="$work/state" XDG_CACHE_HOME="$work/cache"
+mkdir -m 700 -p "$XDG_RUNTIME_DIR" "$XDG_STATE_HOME" "$XDG_DATA_HOME/applications"
+cat > "$XDG_DATA_HOME/applications/oziro-showcase-terminal.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Showcase Terminal
+Exec=foot --app-id=oziro-showcase-terminal --title=Showcase-Terminal
+Icon=utilities-terminal
+Categories=System;TerminalEmulator;
+EOF
+quickshell --version | tee "$report/versions.txt"
+niri --version | tee -a "$report/versions.txt"
+niri validate --config "$native/nested-preview.kdl"
+niri validate --config "$native/session-candidate.kdl"
+bash "$native/audit-check.sh" | tee "$report/audit.txt"
+python -B -m unittest discover -s "$native/tests" -p 'test_*.py' 2>&1 | tee "$report/python-tests.txt"
+node --test "$native/tests/desktop-models.test.cjs" | tee "$report/js-tests.txt"
+
+Xvfb -displayfd 3 -screen 0 1440x900x24 -nolisten tcp -noreset 3>"$work/display" > "$report/xvfb.log" 2>&1 &
+x_pid=$!
+for ((attempt=0; attempt<70; attempt++)); do
+    [[ -s "$work/display" ]] && break
+    kill -0 "$x_pid"
+    sleep 0.1
+done
+export DISPLAY=":$(cat "$work/display")"
+export NIRI_DISABLE_SYSTEM_MANAGER_NOTIFY=1 LIBGL_ALWAYS_SOFTWARE=1 QT_QUICK_BACKEND=software
+env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u NIRI_SOCKET -u NOTIFY_SOCKET timeout 150s dbus-run-session -- niri --config "$native/nested-preview.kdl" -- bash "$native/tests/festival-wayland.sh" --inside "$report" 2>&1 | tee "$report/niri.log"
+[[ $(cat "$report/wayland-status") == 0 ]]

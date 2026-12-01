@@ -1,0 +1,36 @@
+name: Festival Wayland checks
+
+on:
+  push:
+    branches: [festival-showcase]
+    paths: ['native/**', '.github/workflows/festival-wayland.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  wayland:
+    runs-on: ubuntu-latest
+    container: archlinux:base
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Prepare disposable Arch runner
+        run: |
+          pacman -Syu --noconfirm --needed git niri quickshell qt6-wayland mesa xorg-server-xvfb xorg-xkbcomp xdotool dbus hicolor-icon-theme ttf-dejavu foot libnotify python nodejs jq procps-ng
+          useradd --create-home showcase
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify native shell and collect evidence
+        run: |
+          mkdir -p "$RUNNER_TEMP/oziro-evidence"
+          chown showcase:showcase "$RUNNER_TEMP/oziro-evidence"
+          runuser -u showcase -- env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="$PWD" bash native/tests/festival-wayland.sh "$RUNNER_TEMP/oziro-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oziro-wayland-evidence
+          path: ${{ runner.temp }}/oziro-evidence
