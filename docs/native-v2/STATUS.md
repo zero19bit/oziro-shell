@@ -67,3 +67,10 @@ Added `asus-hardware.py` as a no-shell, no-sudo bridge to the supported `asusctl
 
 ## 0.9.25-command.3 — reversible fixed-duty fan mode
 Added an explicit fixed-PWM mode for supported ASUS profiles and CPU/GPU fan channels. The helper backs up the previous eight-point curve and enabled state in a user-owned config file with restrictive permissions, applies a constant PWM duty using asusctl/asusd, reads the result back, and offers an explicit restore action. The numeric range is intentionally limited to 80–100%; this is PWM duty, not RPM, and does not ramp with temperature. UI warns to use it temporarily, monitor temperatures, and restore the previous curve. No raw EC/sysfs writes or privileged helper. Runtime hardware write/restore tests are still required before claiming acceptance.
+
+
+## 0.9.25-command.3 — user-reported helper test
+2026-12-01: user ran python -m py_compile native/asus-hardware.py successfully and python -I native/asus-hardware.py --self-test returned {"passed":33,"total":33}. This is direct user-reported automated helper evidence. It does not verify actual fan-curve hardware writes/restores, thermal behavior, battery threshold mutation, or the QML runtime.
+
+## 0.9.26-shortcuts.1 — implementation (runtime pending)
+Added an Oziro-only application shortcut manager. The independent Niri config optionally includes ~/.config/oziro/shortcuts.kdl (Niri 26.04 optional include); up to 24 app-launch bindings can be added/removed from Settings. The helper normalizes modifier order, rejects duplicate and reserved system keys, validates generated KDL with niri validate, and atomically writes a user-owned 0600 file. Launches use Niri spawn with discrete arguments, not shell evaluation. Writes are denied outside independent Oziro login and in nested preview. QML, live reload, persistence and target-session acceptance are pending.

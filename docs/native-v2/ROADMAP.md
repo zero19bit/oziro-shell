@@ -64,3 +64,7 @@ Added `asus-hardware.py` as a no-shell, no-sudo bridge to the supported `asusctl
 
 ## 0.9.25-command.3 — reversible fixed-duty fan mode
 Implemented a fixed PWM duty option for ASUS CPU/GPU curves, with per-profile/per-fan backup of the original curve and enabled state and an explicit restore action. Duty range is 80–100% because the fixed curve does not respond to temperature; it is explicitly not RPM and should only be used temporarily with temperature monitoring. This uses asusctl/asusd only, no raw EC/sysfs access. Target hardware apply/restore and thermal behavior remain pending. After this, complete the full Command Center hardware acceptance matrix, then resume editable shortcuts and the icon-led control-center redesign.
+
+
+## 0.9.26 next validation
+The ASUS helper's 33/33 self-test is user-confirmed; hardware mutation and thermal acceptance remain pending and should be tested conservatively before any release claim. Shortcut Manager implementation is now available for target-session validation. Next after its regression pass: authenticated Bluetooth pairing agent and full notification ownership/history tests, then broader icon-led control redesign. Keep host desktop configuration untouched.

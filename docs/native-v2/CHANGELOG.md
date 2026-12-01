@@ -74,3 +74,6 @@ Added `asus-hardware.py` as a no-shell, no-sudo bridge to the supported `asusctl
 
 ## 0.9.25-command.3 — reversible fixed-duty fan mode
 Added an explicit fixed-PWM mode for supported ASUS profiles and CPU/GPU fan channels. The helper backs up the previous eight-point curve and enabled state in a user-owned config file with restrictive permissions, applies a constant PWM duty using asusctl/asusd, reads the result back, and offers an explicit restore action. The numeric range is intentionally limited to 80–100%; this is PWM duty, not RPM, and does not ramp with temperature. UI warns to use it temporarily, monitor temperatures, and restore the previous curve. No raw EC/sysfs writes or privileged helper. Runtime hardware write/restore tests are still required before claiming acceptance.
+
+
+0.9.26-shortcuts.1: Oziro-only application shortcut manager, optional Niri 26.04 include, conflict validation, generated KDL validation, atomic user-owned config and live reload. Target runtime pending.
