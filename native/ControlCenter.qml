@@ -114,6 +114,10 @@ ShellPopup {
                     }
                     MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Wi-Fi networks"; trailing: "›"; onActivated: win.openWifi() }
                     MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Bluetooth devices"; trailing: "›"; onActivated: win.openBluetooth() }
+                    Text {
+                        Layout.fillWidth: true; visible: win.prefs.wiredDevices.length > 0
+                        text: qsTr("Ethernet · %1").arg(win.prefs.wiredStatus); color: win.prefs.muted
+                    }
                     Text { Layout.fillWidth: true; visible: win.radioMessage !== ""; wrapMode: Text.WordWrap; text: win.radioMessage; color: win.prefs.muted; font.pixelSize: 11 }
                     SectionLabel { prefs: win.prefs; label: "DISPLAY & SOUND" }
                     MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Audio devices and streams"; trailing: "›"; onActivated: win.openAudio() }

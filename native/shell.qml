@@ -234,11 +234,14 @@ ShellRoot {
     readonly property bool canCapture: niri.ready && !niri.actionPending
     readonly property bool compositorReady: niri.ready
     readonly property var wifiDevices: Network.Networking.devices.values.filter(device => device.type === Network.DeviceType.Wifi)
+    readonly property var wiredDevices: Network.Networking.devices.values.filter(device => device.type === Network.DeviceType.Wired)
     readonly property bool wifiAvailable: wifiDevices.length > 0 && Network.Networking.backend === Network.NetworkBackendType.NetworkManager
     readonly property bool wifiBlocked: wifiAvailable && !Network.Networking.wifiHardwareEnabled
     readonly property bool wifiOn: wifiAvailable && !wifiBlocked && Network.Networking.wifiEnabled
     readonly property string wifiStatus: !wifiAvailable ? "Unavailable" : wifiBlocked ? "Hardware blocked"
         : !wifiOn ? "Off" : wifiDevices.some(device => device.connected) ? "Connected" : "On · disconnected"
+    readonly property string wiredStatus: !wiredDevices.length ? qsTr("Unavailable")
+        : wiredDevices.some(device => device.connected) ? qsTr("Connected") : qsTr("Disconnected")
     readonly property var bluetoothAdapter: Bluetooth.defaultAdapter || Bluetooth.adapters.values[0] || null
     readonly property string bluetoothStatus: !bluetoothAdapter ? "Unavailable" : !bluetoothAdapter.enabled ? "Off"
         : bluetoothAdapter.devices.values.some(device => device.connected) ? "Connected" : "On · disconnected"

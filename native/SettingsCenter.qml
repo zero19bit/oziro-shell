@@ -175,6 +175,17 @@ FloatingWindow {
                     ColumnLayout {
                         visible: ["Network","Bluetooth","Audio"].includes(win.section); Layout.fillWidth: true; spacing: 12
                         Text { visible: win.section === "Network"; Layout.fillWidth: true; text: win.local("Wi-Fi", "وای‌فای") + " · " + win.prefs.wifiStatus; color: win.prefs.foreground }
+                        Text { visible: win.section === "Network"; Layout.fillWidth: true; text: win.local("Ethernet", "اترنت") + " · " + win.prefs.wiredStatus; color: win.prefs.foreground }
+                        Repeater {
+                            model: win.section === "Network" ? win.prefs.wiredDevices.slice(0, 8) : []
+                            Text {
+                                required property var modelData
+                                Layout.fillWidth: true; textFormat: Text.PlainText
+                                text: modelData.name + " · " + (modelData.connected
+                                    ? win.local("Connected", "متصل") : win.local("Disconnected", "قطع"))
+                                color: win.prefs.muted
+                            }
+                        }
                         MenuRow { visible: win.section === "Network"; Layout.fillWidth: true; prefs: win.prefs; label: win.local("Wi-Fi networks", "شبکه‌های وای‌فای"); trailing: "›"; onActivated: win.openWifi() }
                         Text { visible: win.section === "Bluetooth"; Layout.fillWidth: true; text: win.local("Bluetooth", "بلوتوث") + " · " + win.prefs.bluetoothStatus; color: win.prefs.foreground }
                         MenuRow { visible: win.section === "Bluetooth"; Layout.fillWidth: true; prefs: win.prefs; label: win.local("Bluetooth devices", "دستگاه‌های بلوتوث"); trailing: "›"; onActivated: win.openBluetooth() }
