@@ -45,13 +45,6 @@ jobs:
               echo "Release already published. Use a new preview version for a different source."
               exit 0
           fi
-          # GitHub requires Workflows:write to create a tag for this non-default
-          # tree. The Actions token publishes an existing exact tag only.
-          if ! tag_ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag"); then
-              echo "::error::A repository maintainer must create the lightweight tag $tag at $commit before publication."
-              exit 1
-          fi
-          jq -e --arg sha "$commit" '.object.type == "commit" and .object.sha == $sha' <<< "$tag_ref" >/dev/null
           area=$(mktemp -d)
           trap 'rm -rf -- "$area"' EXIT
           gh run download "$package" --repo "$GITHUB_REPOSITORY" -n oziro-arch-package -D "$area/package"
@@ -70,6 +63,13 @@ jobs:
               test "$(cat wayland-status)" = 0
               zip -q "$area/oziro-wayland-evidence.zip" ./*.png versions.txt performance.txt
           )
+          # GitHub requires Workflows:write to create a tag for this non-default
+          # tree. The Actions token publishes an existing exact tag only.
+          if ! tag_ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag"); then
+              echo "::error::A repository maintainer must create the lightweight tag $tag at $commit before publication."
+              exit 1
+          fi
+          jq -e --arg sha "$commit" '.object.type == "commit" and .object.sha == $sha' <<< "$tag_ref" >/dev/null
           cp docs/festival-hybrid/RELEASE-NOTES.md "$area/release.md"
           {
               printf '\n[Verified source](https://github.com/%s/commit/%s)\n\n' "$GITHUB_REPOSITORY" "$commit"
