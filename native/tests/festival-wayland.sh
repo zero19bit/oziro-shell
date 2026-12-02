@@ -235,6 +235,12 @@ if [[ "${1:-}" == --inside ]]; then
     fi
     if find "$XDG_STATE_HOME" -name '*preferences.json' -print -quit | grep -q .; then fail 'preview persisted preferences'; fi
     [[ "$drag_verified" == 1 ]] || fail 'drag reorders dock pins'
+    ipc oziroMenu dismiss
+    bash "$native/measure.sh" "$shell_pid" warm-idle 7 | tee -a "$report/performance.txt"
+    menu monitor
+    sleep 3.3
+    bash "$native/measure.sh" "$shell_pid" monitor-open 7 | tee -a "$report/performance.txt"
+    ipc oziroMenu dismiss
     echo 'PASS: isolated Wayland shell, context click, launcher, dock drag, workspace navigation, menus and notification reload'
     exit 0
 fi
