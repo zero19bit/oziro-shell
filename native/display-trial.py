@@ -208,7 +208,8 @@ def status():
     rows = []
     for name, output in current_outputs().items():
         rows.append({"name": name, "logical": output["logical"], "modes": [mode_id(mode) for mode in output["modes"]],
-                     "currentMode": output["current_mode"], "standardMode": not output.get("is_custom_mode")})
+                     "currentMode": output["current_mode"], "standardMode": not output.get("is_custom_mode"),
+                     "rotation": ROTATIONS.get(output["logical"].get("transform"))})
     result = {"outputs": rows, "canChange": writable}
     if writable:
         with locked_trial(root, peer) as path:

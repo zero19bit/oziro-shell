@@ -66,3 +66,10 @@ class DisplayTrialTest(unittest.TestCase):
         for field, value in (("mode", "auto"), ("mode", "800x600@60.000"), ("scale", "0"), ("position", "--help")):
             with self.subTest(field=field, value=value), self.assertRaises(ValueError):
                 display.validate_request(self.output, field, value)
+
+    def test_reflected_rotation_uses_the_same_value_for_display_and_rollback(self):
+        self.output["logical"]["transform"] = "Flipped180"
+        rotation = display.status()["outputs"][0]["rotation"]
+        self.assertEqual(rotation, "flipped-180")
+        self.assertEqual(display.field_value(self.output, "transform"), rotation)
+        self.assertEqual(display.validate_request(self.output, "transform", rotation), rotation)

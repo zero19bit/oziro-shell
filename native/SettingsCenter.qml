@@ -66,7 +66,7 @@ FloatingWindow {
                     Keys.onUpPressed: if (nav.count) nav.decrementCurrentIndex()
                     onAccepted: if (nav.currentItem) win.section = nav.currentItem.modelData[0]
                 }
-                Shortcut { sequence: StandardKey.Find; onActivated: search.forceActiveFocus() }
+                Shortcut { sequences: [StandardKey.Find]; onActivated: search.forceActiveFocus() }
                 Text { visible: nav.count === 0; Layout.fillWidth: true; text: win.local("No matching sections", "بخشی پیدا نشد"); color: win.prefs.muted; wrapMode: Text.WordWrap }
                 ListView {
                     id: nav

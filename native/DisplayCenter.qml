@@ -65,7 +65,6 @@ ShellPopup {
     Component.onCompleted: run("list")
 
     Rectangle {
-        palette: OziroPalette { prefs: win.prefs }
         x: win.bodyX; y: win.bodyY; width: win.bodyWidth; height: win.bodyHeight
         color: win.prefs.popupColor; border.color: win.prefs.outline; radius: 16
         focus: true
@@ -79,6 +78,7 @@ ShellPopup {
             }
             ComboBox {
                 id: output
+                palette: OziroPalette { prefs: win.prefs }
                 Accessible.name: qsTr("Display")
                 Layout.fillWidth: true; model: win.outputs; textRole: "name"
                 enabled: !win.token
@@ -103,6 +103,7 @@ ShellPopup {
                 Text { text: qsTr("Mode"); color: win.prefs.muted }
                 ComboBox {
                     id: modes
+                    palette: OziroPalette { prefs: win.prefs }
                     Accessible.name: qsTr("Resolution and refresh rate")
                     Layout.fillWidth: true
                     model: win.current ? win.current.modes : []
@@ -112,6 +113,7 @@ ShellPopup {
                 Text { text: qsTr("Scale"); color: win.prefs.muted }
                 ComboBox {
                     id: scale
+                    palette: OziroPalette { prefs: win.prefs }
                     Accessible.name: qsTr("Scale")
                     Layout.fillWidth: true
                     model: ["1", "1.25", "1.5", "1.75", "2", "2.5", "3"]
@@ -121,21 +123,38 @@ ShellPopup {
                 Text { text: qsTr("Rotation"); color: win.prefs.muted }
                 ComboBox {
                     id: rotation
+                    palette: OziroPalette { prefs: win.prefs }
                     Accessible.name: qsTr("Rotation")
                     Layout.fillWidth: true
                     model: [
                         {label: qsTr("Normal"), value: "normal"}, {label: "90°", value: "90"},
-                        {label: "180°", value: "180"}, {label: "270°", value: "270"}
+                        {label: "180°", value: "180"}, {label: "270°", value: "270"},
+                        {label: qsTr("Reflected"), value: "flipped"},
+                        {label: qsTr("Reflected 90°"), value: "flipped-90"},
+                        {label: qsTr("Reflected 180°"), value: "flipped-180"},
+                        {label: qsTr("Reflected 270°"), value: "flipped-270"}
                     ]
                     textRole: "label"; valueRole: "value"
-                    currentIndex: win.current ? indexOfValue(win.current.logical.transform.toLowerCase()) : -1
+                    currentIndex: win.current ? indexOfValue(win.current.rotation) : -1
                 }
                 Chip { prefs: win.prefs; label: qsTr("Try"); enabled: rotation.currentIndex >= 0; onActivated: win.apply("transform", rotation.currentValue) }
                 Text { text: qsTr("Position"); color: win.prefs.muted }
                 RowLayout {
                     Layout.fillWidth: true
-                    TextField { id: posX; Layout.fillWidth: true; Accessible.name: qsTr("Logical X"); text: win.current ? win.current.logical.x.toString() : ""; validator: IntValidator { bottom: -32768; top: 32768 } }
-                    TextField { id: posY; Layout.fillWidth: true; Accessible.name: qsTr("Logical Y"); text: win.current ? win.current.logical.y.toString() : ""; validator: IntValidator { bottom: -32768; top: 32768 } }
+                    TextField {
+                        id: posX
+                        palette: OziroPalette { prefs: win.prefs }
+                        Layout.fillWidth: true; Accessible.name: qsTr("Logical X")
+                        text: win.current ? win.current.logical.x.toString() : ""
+                        validator: IntValidator { bottom: -32768; top: 32768 }
+                    }
+                    TextField {
+                        id: posY
+                        palette: OziroPalette { prefs: win.prefs }
+                        Layout.fillWidth: true; Accessible.name: qsTr("Logical Y")
+                        text: win.current ? win.current.logical.y.toString() : ""
+                        validator: IntValidator { bottom: -32768; top: 32768 }
+                    }
                 }
                 Chip { prefs: win.prefs; label: qsTr("Try"); enabled: posX.acceptableInput && posY.acceptableInput; onActivated: win.apply("position", posX.text + "," + posY.text) }
             }
