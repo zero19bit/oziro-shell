@@ -55,7 +55,7 @@ jobs:
       - name: Install QEMU in the disposable runner
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-system-x86
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-system-gui xvfb libgl1-mesa-dri
       - name: Boot the ISO without a disk or network
         run: bash packaging/archiso/boot-test.sh "$RUNNER_TEMP/oziro-live-image" "$RUNNER_TEMP/oziro-vm"
       - uses: actions/upload-artifact@v4
