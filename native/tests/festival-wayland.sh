@@ -8,9 +8,11 @@ if [[ "${1:-}" == --inside ]]; then
     report=$2
     exec > "$report/wayland-tests.log" 2>&1
     shell_pid=
+    ppd_pid=
     finish() {
         local status=$?
         [[ -z "$shell_pid" ]] || kill "$shell_pid" 2>/dev/null || true
+        [[ -z "$ppd_pid" ]] || kill "$ppd_pid" 2>/dev/null || true
         printf '%s\n' "$status" > "$report/wayland-status"
         niri msg action quit --skip-confirmation >/dev/null 2>&1 || true
     }
@@ -167,6 +169,22 @@ if [[ "${1:-}" == --inside ]]; then
         | jq -e '(.outputs | length > 0) and .canChange == false' >/dev/null
     if python -I "$native/display-trial.py" apply winit scale 1.5 >/dev/null; then fail 'nested display write'; fi
     echo 'PASS: Niri display discovery and nested mutation denial'
+    # The helper's system-bus transport is routed exclusively to this disposable
+    # D-Bus instance for the fake PPD read and write.
+    python -I "$native/tests/ppd-fixture.py" > "$report/ppd-fixture.log" 2>&1 &
+    ppd_pid=$!
+    fake_ppd_ready() {
+        env DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" python -I "$native/power-provider.py" status \
+            | jq -e '.policy == "ppd" and .ppd.profile == "balanced" and .ppd.platformDriver == "fixture"' >/dev/null
+    }
+    eventually fake_ppd_ready || { cat "$report/ppd-fixture.log"; fail 'PPD properties over the private bus'; }
+    env DBUS_SYSTEM_BUS_ADDRESS="$DBUS_SESSION_BUS_ADDRESS" OZIRO_NESTED_PREVIEW=0 \
+        python -I "$native/power-provider.py" set power-saver \
+        | jq -e '.policy == "ppd" and .ppd.profile == "power-saver"' >/dev/null
+    kill "$ppd_pid"
+    wait "$ppd_pid" 2>/dev/null || true
+    ppd_pid=
+    echo 'PASS: private D-Bus PPD read and confirmed profile change against a synthetic provider'
 
     # Opt in at the helper boundary using known fixture text on the isolated clipboard.
     clip_log="$XDG_RUNTIME_DIR/clipboard-fixture.jsonl"
@@ -254,6 +272,14 @@ niri --version | tee -a "$report/versions.txt"
 niri validate --config "$native/nested-preview.kdl"
 niri validate --config "$native/session-candidate.kdl"
 bash "$native/audit-check.sh" | tee "$report/audit.txt"
+PYTHONPYCACHEPREFIX="$work/pycache" python -m compileall -q "$native"
+if [[ -x /usr/lib/qt6/bin/qmllint ]]; then
+    /usr/lib/qt6/bin/qmllint -I "$native" --json "$report/qml-lint.json" "$native"/*.qml || true
+    jq -e '(.files | length > 0) and all(.files[].warnings[]; .type != "error")' "$report/qml-lint.json" >/dev/null
+else
+    echo 'FAIL: The Arch runtime must provide the Qt QML linter' >&2
+    exit 1
+fi
 python -B -m unittest discover -s "$native/tests" -p 'test_*.py' 2>&1 | tee "$report/python-tests.txt"
 node --test "$native/tests/desktop-models.test.cjs" | tee "$report/js-tests.txt"
 mkdir -- "$work/preferences-config"
