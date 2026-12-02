@@ -27,6 +27,7 @@ FloatingWindow {
     signal openWorkspaces()
     signal openScreenshots()
     signal openWelcome()
+    signal openClipboard()
     signal captureArea()
     property string section: "Appearance"
     readonly property bool persian: prefs.persianInterface
@@ -236,6 +237,7 @@ FloatingWindow {
                         visible: win.section === "Privacy"; Layout.fillWidth: true; spacing: 10
                         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: win.local("Notification history is stored in this session’s memory. You can dismiss messages individually or clear the history.", "تاریخچهٔ اعلان‌ها در حافظهٔ همین نشست می‌ماند. می‌توانید هر اعلان یا کل تاریخچه را پاک کنید."); color: win.prefs.muted }
                         MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: win.local("Notification history", "تاریخچهٔ اعلان‌ها"); trailing: "›"; onActivated: win.openNotifications() }
+                        MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: win.local("Clipboard privacy and history", "حریم خصوصی و تاریخچهٔ کلیپ‌بورد"); trailing: "›"; onActivated: win.openClipboard() }
                     }
                     ColumnLayout {
                         visible: win.section === "Accessibility"; Layout.fillWidth: true; spacing: 10

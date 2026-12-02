@@ -216,6 +216,8 @@ ShellRoot {
     property int openMenuCount: 0
     property var activeMenuOutput: null
     readonly property var notificationBackend: notificationLoader.active ? notificationLoader.item : null
+    readonly property alias clipboardHistory: clipboard
+    ClipboardBackend { id: clipboard }
     readonly property int notificationCount: notificationBackend ? notificationBackend.count : 0
     LazyLoader {
         id: notificationLoader
@@ -242,7 +244,7 @@ ShellRoot {
     PwObjectTracker { objects: Pipewire.defaultAudioSink ? [Pipewire.defaultAudioSink] : [] }
     readonly property var menus: ({
         appearance: "ThemeStudio.qml", audio: "AudioCenter.qml", bluetooth: "BluetoothCenter.qml", calendar: "CalendarCenter.qml",
-        controls: "ControlCenter.qml", desktop: "DesktopMenu.qml", energy: "EnergyCenter.qml",
+        clipboard: "ClipboardCenter.qml", controls: "ControlCenter.qml", desktop: "DesktopMenu.qml", energy: "EnergyCenter.qml",
         launcher: "Launcher.qml", lock: "LockCenter.qml", monitor: "SystemMonitor.qml", notifications: "NotificationCenter.qml",
         power: "PowerCenter.qml", screenshots: "ScreenshotCenter.qml", settings: "SettingsCenter.qml", shortcuts: "ShortcutCenter.qml",
         tray: "TrayCenter.qml", wallpaper: "WallpaperCenter.qml", widgets: "WidgetCenter.qml", wifi: "WifiCenter.qml",
@@ -368,6 +370,7 @@ ShellRoot {
                 function onOpenSettings() { output.navigate("settings"); }
                 function onOpenDisplay() { output.navigate("settings", "Display"); }
                 function onOpenPrivacy() { output.navigate("settings", "Privacy"); }
+                function onOpenClipboard() { output.navigate("clipboard"); }
                 function onOpenWelcome() { output.navigate("welcome"); }
                 function onReloadShell() {
                     const epoch = output.popupEpoch;

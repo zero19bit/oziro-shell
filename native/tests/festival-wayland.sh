@@ -139,7 +139,7 @@ if [[ "${1:-}" == --inside ]]; then
     terminal_closed() { ! terminal_opened; }
     eventually terminal_closed || fail 'close demo terminal'
 
-    for surface in calendar controls wifi bluetooth audio settings appearance widgets monitor screenshots welcome tray shortcuts energy; do
+    for surface in calendar controls wifi bluetooth audio settings appearance widgets monitor screenshots welcome clipboard tray shortcuts energy; do
         menu "$surface"
         case "$surface" in monitor) sleep 3.4;; *) sleep 0.45;; esac
         screenshot "$surface"
@@ -160,6 +160,24 @@ if [[ "${1:-}" == --inside ]]; then
         esac
     done
     ipc oziroMenu dismiss
+
+    # Opt in at the helper boundary using known fixture text on the isolated clipboard.
+    clip_log="$XDG_RUNTIME_DIR/clipboard-fixture.jsonl"
+    python -I "$native/clipboard-ingress.py" watch > "$clip_log" 2> "$report/clipboard-provider.log" &
+    clip_pid=$!
+    ordinary_clipboard_received() {
+        kill -0 "$clip_pid" 2>/dev/null && grep -q 'Oziro stage clipboard sample' "$clip_log"
+    }
+    sleep 0.3
+    wl-copy 'Oziro stage clipboard sample'
+    eventually ordinary_clipboard_received || { kill "$clip_pid" 2>/dev/null || true; fail 'Wayland clipboard watcher'; }
+    wl-copy --sensitive 'marked-private-fixture'
+    sleep 0.35
+    kill "$clip_pid"
+    wait "$clip_pid" 2>/dev/null || true
+    if grep -Fq 'marked-private-fixture' "$clip_log"; then fail 'sensitive clipboard item was captured'; fi
+    wl-copy --clear
+    echo 'PASS: isolated Wayland clipboard rejects sensitive offers'
 
     owns_notifications() { busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s org.freedesktop.Notifications | grep -qx 'b true'; }
     eventually owns_notifications || fail 'notification ownership on private bus'
