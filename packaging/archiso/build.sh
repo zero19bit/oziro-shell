@@ -59,10 +59,10 @@ cat > "$root/etc/profile.d/oziro-live.sh" <<'EOF'
 if [ "${USER:-}" = oziro-live ] && [ "$(tty)" = /dev/tty1 ]; then
     if case " $(cat /proc/cmdline) " in *" oziro.recovery=1 "*) false;; *) true;; esac; then
         printf 'Starting Oziro live session on tty1\n' | systemd-cat --identifier=oziro-live
-        /usr/lib/oziro-native/live-session.sh 2>&1 | systemd-cat --identifier=oziro-live
-        printf 'Open the desktop with /usr/lib/oziro-native/live-session.sh\n'
+        /usr/bin/bash /usr/lib/oziro-native/live-session.sh 2>&1 | systemd-cat --identifier=oziro-live
+        printf 'Open the desktop with bash /usr/lib/oziro-native/live-session.sh\n'
     else
-        printf 'Oziro recovery shell. Use /usr/lib/oziro-native/live-session.sh to open the desktop.\n'
+        printf 'Oziro recovery shell. Use bash /usr/lib/oziro-native/live-session.sh to open the desktop.\n'
     fi
 fi
 EOF
@@ -75,6 +75,7 @@ EOF
 printf '%s\n' "$revision" > "$root/etc/oziro-live-source"
 sed -i -e 's/archlinux-baseline/oziro-live/' -e 's/Arch Linux baseline/Oziro Harekat Live/' \
     -e 's/^iso_publisher=.*/iso_publisher="Oziro project"/' "$profile/profiledef.sh"
+sed -i '/^file_permissions=(/a\  ["/usr/lib/oziro-native/live-session.sh"]="0:0:755"' "$profile/profiledef.sh"
 sed -i 's/MENU LABEL Arch Linux/MENU LABEL Oziro Live/; s/archisosearchuuid=%ARCHISO_UUID%$/& console=tty0 console=ttyS0,115200n8/' \
     "$profile/syslinux/syslinux-linux.cfg"
 cat >> "$profile/syslinux/syslinux-linux.cfg" <<'EOF'
