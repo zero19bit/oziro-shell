@@ -2,29 +2,19 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import Quickshell.Wayland
 
 ShellPopup {
     id: win
     signal openFans()
-    property string report: ""
     property string testResult: ""
     function refresh() {
         win.prefs.refreshPower();
-        if (probe.running) return;
-        report = "";
-        probe.running = true;
+        sys.request("status", "");
     }
     menuWidth: Math.min(500, screen ? Math.max(1,screen.width-24) : 500)
     menuHeight: Math.min(650, screen ? Math.max(1,screen.height-160) : 650)
-    Process {
-        id: probe
-        command: ["bash", Quickshell.shellPath("energy-status.sh")]
-        stdout: SplitParser { onRead: data => { if (win.report.length < 6000) win.report += data.slice(0,500) + "\n"; } }
-        onExited: (code,status) => { if (code !== 0) win.report += "Probe failed (" + code + ")\n"; }
-    }
-    Component.onCompleted: refresh()
+    SystemControls { id: sys }
     Rectangle {
         focus: true
         Keys.onEscapePressed: { if (!win.dismissBlocked) win.dismiss(); }
@@ -81,10 +71,10 @@ ShellPopup {
                     RowLayout {
                         Layout.fillWidth: true
                         Text { Layout.fillWidth: true; text: "SYSTEM POWER PROVIDERS"; color: win.prefs.accent; font.bold: true }
-                        Chip { prefs: win.prefs; label: probe.running ? "Reading…" : "Refresh"; enabled: !probe.running; onActivated: win.refresh() }
+                        Chip { prefs: win.prefs; label: sys.busy ? "Reading…" : "Refresh"; enabled: !sys.busy; onActivated: win.refresh() }
                     }
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; textFormat: Text.PlainText; color: win.prefs.foreground; text: win.report || "Reading services…" }
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: win.prefs.muted; font.pixelSize: 11; text: "Read-only snapshot. No service is installed, started or stopped. System profile changes remain explicit in Control Center. Shell policies do not change CPU governors, GPU limits or battery charge thresholds." }
+                    PowerDetails { Layout.fillWidth: true; prefs: win.prefs; power: sys.power }
+                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: win.prefs.muted; font.pixelSize: 11; text: sys.profilePolicy }
                     Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; color: win.prefs.muted; font.pixelSize: 11; text: win.prefs.settingsStatus }
                 }
             }

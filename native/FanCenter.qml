@@ -262,7 +262,7 @@ FloatingWindow {
                                     }
                                 }
                             }
-                            SectionLabel { prefs: win.prefs; label: "OPERATING MODE" }
+                            SectionLabel { prefs: win.prefs; label: "POWER PROVIDERS" }
                             RowLayout {
                                 Layout.fillWidth: true; spacing: 8
                                 Repeater {
@@ -271,15 +271,16 @@ FloatingWindow {
                                         required property string modelData
                                         Layout.fillWidth: true
                                         prefs: win.prefs
-                                        label: modelData==="power-saver"?"Silent":modelData==="balanced"?"Balanced":"Performance"
+                                        label: modelData==="power-saver"?"Power saver":modelData==="balanced"?"Balanced":"Performance"
                                         selected: sys.profile===modelData
                                         enabled: win.canChange && !sys.busy && sys.profiles.includes(modelData)
                                         onActivated: { win.resetDraft(); sys.request("profile",modelData); }
                                     }
                                 }
                             }
-                            Text { Layout.fillWidth: true; text: "System profile: "+sys.profile+" · Firmware: "+(win.sample && win.sample.platformProfile || "unavailable"); textFormat: Text.PlainText; color: win.prefs.foreground; wrapMode: Text.WordWrap }
-                            Text { Layout.fillWidth: true; text: "System power profiles influence cooling and performance, not a fixed RPM. "+(sys.profiles.length?sys.message:"No compatible power profile provider."); color: win.prefs.muted; wrapMode: Text.WordWrap }
+                            PowerDetails { Layout.fillWidth: true; prefs: win.prefs; power: sys.power }
+                            Text { Layout.fillWidth: true; text: sys.profilePolicy; color: win.prefs.muted; wrapMode: Text.WordWrap }
+                            Text { Layout.fillWidth: true; text: sys.message; color: win.prefs.muted; wrapMode: Text.WordWrap }
                             MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Cooling and fan curves"; trailing: "›"; onActivated: win.page="Cooling" }
                             MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Battery Care"; trailing: "›"; onActivated: win.page="Battery" }
                         }

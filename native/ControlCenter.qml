@@ -193,7 +193,7 @@ ShellPopup {
                             Text { text: win.prefs.batteryPercent >= 0 ? win.prefs.batteryPercent + "%" : "N/A"; color: win.prefs.foreground; font.pixelSize: 24; font.bold: true }
                         }
                     }
-                    Text { Layout.fillWidth: true; text: "System profile · " + sys.profile; color: win.prefs.foreground; font.weight: Font.Medium }
+                    Text { Layout.fillWidth: true; text: "System profile (PPD API) · " + sys.profile; color: win.prefs.foreground; font.weight: Font.Medium }
                     Flow {
                         Layout.fillWidth: true; spacing: 6
                         Repeater {
@@ -201,7 +201,7 @@ ShellPopup {
                             Chip { required property string modelData; prefs: win.prefs; label: modelData; selected: sys.profile === modelData; enabled: !win.prefs.nestedPreview && !sys.busy && sys.profiles.includes(modelData); onActivated: sys.request("profile", modelData) }
                         }
                     }
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "System profiles and Oziro effects are separate."; color: win.prefs.muted; font.pixelSize: 11 }
+                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: sys.profilePolicy; color: win.prefs.muted; font.pixelSize: 11 }
                     Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: sys.message; color: win.prefs.muted; font.pixelSize: 11 }
                     Flow {
                         Layout.fillWidth: true; spacing: 6

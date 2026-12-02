@@ -7,10 +7,5 @@ for unit in power-profiles-daemon.service tuned-ppd.service tuned.service tlp.se
   case "$state" in active|activating|reloading|inactive|failed|deactivating) ;; *) state=unknown;; esac
   printf '%s: %s\n' "$unit" "$state"
 done
-if command -v powerprofilesctl >/dev/null 2>&1; then
-  profile="$(timeout -k 1s 4s powerprofilesctl get 2>/dev/null)" || profile=unavailable
-  case "$profile" in power-saver|balanced|performance) ;; *) profile=unavailable;; esac
-  printf 'System profile: %s\n' "$profile"
-else
-  printf 'System profile: powerprofilesctl missing\n'
-fi
+dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)" || exit 1
+python -I "$dir/power-provider.py" status

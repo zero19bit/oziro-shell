@@ -13,7 +13,8 @@ oziro_runtime_files=(
     fan-status.py asus-hardware.py WidgetRegistry.js WidgetCenter.qml SystemMonitor.qml
     system-monitor.py TrayCenter.qml SettingsCenter.qml ShortcutCenter.qml shortcuts.py
     PowerCenter.qml power-action.sh LockCenter.qml oziro-lock.conf lock-session.sh
-    energy-status.sh power-sample.sh SystemControls.qml system-controls.sh
+    energy-status.sh power-sample.sh SystemControls.qml system-controls.sh power-provider.py
+    PowerDetails.qml
     NotificationBackend.qml NotificationCenter.qml NotificationToast.qml session-candidate.kdl
     runtime-files.sh shell.qml
 )
