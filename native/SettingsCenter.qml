@@ -22,6 +22,7 @@ FloatingWindow {
     signal openNotifications()
     signal openLauncher()
     signal openMonitor()
+    signal openWorkspaces()
     signal captureArea()
     property string section: "Appearance"
     title: "System Settings"
@@ -105,6 +106,7 @@ FloatingWindow {
                         Text { text: "Menu bar position"; color: win.prefs.muted; font.pixelSize: 12 }
                         Flow { Layout.fillWidth: true; spacing: 6; Repeater { model: ["top","floating","bottom"]; Chip { required property string modelData; prefs: win.prefs; label: modelData; selected: win.prefs.layoutMode===modelData; onActivated: win.prefs.layoutMode=modelData } } }
                         MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Panel and Dock size"; trailing: "›"; onActivated: win.openAppearance() }
+                        MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: qsTr("Workspaces and windows"); trailing: "›"; enabled: win.prefs.compositorReady; onActivated: win.openWorkspaces() }
                     }
                     ColumnLayout {
                         visible: win.section==="Wallpaper"; Layout.fillWidth: true; spacing: 12

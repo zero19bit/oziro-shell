@@ -54,16 +54,49 @@ Scope {
         sendAction({FocusWindow: {id: id}});
     }
 
+    function renameWorkspace(id, input) {
+        const name = WindowModel.workspaceName(input);
+        if (!workspaceExists(id) || name === null) return false;
+        if (name && workspaces.some(w => w.id !== id && w.name && w.name.toLowerCase() === name.toLowerCase())) {
+            lastError = qsTr("A workspace already has that name.");
+            return false;
+        }
+        return name ? sendAction({SetWorkspaceName: {name: name, workspace: {Id: id}}})
+            : sendAction({UnsetWorkspaceName: {reference: {Id: id}}});
+    }
+
+    function workspaceExists(id) {
+        return Number.isSafeInteger(id) && workspaces.some(w => w.id === id);
+    }
+
+    function windowExists(id) {
+        return Number.isSafeInteger(id) && windows.some(w => w.id === id);
+    }
+
+    function moveWindow(id, workspace) {
+        if (!windowExists(id) || !workspaceExists(workspace)) return false;
+        return sendAction({MoveWindowToWorkspace: {window_id: id, reference: {Id: workspace}, focus: false}});
+    }
+
+    function arrangeWindow(id, action) {
+        if (!windowExists(id)) return false;
+        if (action === "float") return sendAction({ToggleWindowFloating: {id: id}});
+        if (action === "center") return sendAction({CenterWindow: {id: id}});
+        return false;
+    }
+
     function screenshotArea() {
         if (!ready || actionPending) return;
         sendAction({Screenshot: {show_pointer: true, path: null}});
     }
 
     function sendAction(action) {
+        if (!ready || actionPending) return false;
         pendingAction = action;
         lastError = "";
         actionTimeout.restart();
         actionSocket.connected = true;
+        return true;
     }
 
     function finishAction(error) {

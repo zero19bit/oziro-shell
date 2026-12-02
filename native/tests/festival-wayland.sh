@@ -109,6 +109,29 @@ if [[ "${1:-}" == --inside ]]; then
     host_input key Alt+Up
     workspace_restored() { [[ $(workspace_id) == "$original_workspace" ]]; }
     eventually workspace_restored || fail 'workspace return'
+    terminal_id=$(niri msg --json windows | jq -er '.[] | select(.app_id == "oziro-showcase-terminal") | .id')
+    destination=$(niri msg --json workspaces | jq -er 'map(select(.id != '"$original_workspace"'))[0].id')
+    [[ $(ipc oziroWorkspace arrange "$terminal_id" float) == true ]] || fail 'float action was not queued'
+    terminal_floating() { niri msg --json windows | jq -e --argjson id "$terminal_id" 'any(.[]; .id == $id and .is_floating)' >/dev/null; }
+    eventually terminal_floating || fail 'window floated'
+    [[ $(ipc oziroWorkspace arrange "$terminal_id" float) == true ]] || fail 'tile action was not queued'
+    terminal_tiled() { ! terminal_floating; }
+    eventually terminal_tiled || fail 'window tiled again'
+    [[ $(ipc oziroWorkspace rename "$original_workspace" Stage) == true ]] || fail 'rename action was not queued'
+    workspace_named() { niri msg --json workspaces | jq -e --argjson id "$original_workspace" 'any(.[]; .id == $id and .name == "Stage")' >/dev/null; }
+    eventually workspace_named || fail 'workspace name accepted by Niri'
+    [[ $(ipc oziroWorkspace move "$terminal_id" "$destination") == true ]] || fail 'move action was not queued'
+    window_in_workspace() {
+        niri msg --json windows | jq -e --argjson id "$terminal_id" --argjson ws "$1" 'any(.[]; .id == $id and .workspace_id == $ws)' >/dev/null
+    }
+    eventually window_in_workspace "$destination" || fail 'window moved'
+    [[ $(ipc oziroWorkspace move "$terminal_id" "$original_workspace") == true ]] || fail 'move-back action was not queued'
+    eventually window_in_workspace "$original_workspace" || fail 'window moved back'
+    menu workspaces
+    sleep 0.45
+    screenshot workspaces
+    ipc oziroMenu dismiss
+    eventually terminal_opened || fail 'workspace menu closed'
     host_input key Alt+q
     terminal_closed() { ! terminal_opened; }
     eventually terminal_closed || fail 'close demo terminal'

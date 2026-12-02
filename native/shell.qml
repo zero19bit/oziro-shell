@@ -23,6 +23,12 @@ ShellRoot {
         function reload(): void { Qt.callLater(() => Quickshell.reload(false)); }
     }
     IpcHandler {
+        target: "oziroWorkspace"
+        function rename(workspaceId: string, name: string): bool { return niri.renameWorkspace(Number(workspaceId), name); }
+        function move(windowId: string, workspaceId: string): bool { return niri.moveWindow(Number(windowId), Number(workspaceId)); }
+        function arrange(windowId: string, action: string): bool { return niri.arrangeWindow(Number(windowId), action); }
+    }
+    IpcHandler {
         target: "oziroMenu"
         function open(name: string): bool {
             if (!Object.prototype.hasOwnProperty.call(shell.menus, name) || name === "desktop") return false;
@@ -213,6 +219,7 @@ ShellRoot {
         component: NotificationBackend { quiet: shell.quietNotifications }
     }
     NiriBackend { id: niri }
+    readonly property alias compositor: niri
     readonly property bool canCapture: niri.ready && !niri.actionPending
     readonly property bool compositorReady: niri.ready
     readonly property var wifiDevices: Network.Networking.devices.values.filter(device => device.type === Network.DeviceType.Wifi)
@@ -234,7 +241,8 @@ ShellRoot {
         controls: "ControlCenter.qml", desktop: "DesktopMenu.qml", energy: "EnergyCenter.qml",
         launcher: "Launcher.qml", lock: "LockCenter.qml", monitor: "SystemMonitor.qml", notifications: "NotificationCenter.qml",
         power: "PowerCenter.qml", settings: "SettingsCenter.qml", shortcuts: "ShortcutCenter.qml",
-        tray: "TrayCenter.qml", wallpaper: "WallpaperCenter.qml", widgets: "WidgetCenter.qml", wifi: "WifiCenter.qml"
+        tray: "TrayCenter.qml", wallpaper: "WallpaperCenter.qml", widgets: "WidgetCenter.qml", wifi: "WifiCenter.qml",
+        workspaces: "WorkspacesCenter.qml"
     })
     function focusedOutput() {
         const scopes = outputs.instances;
@@ -348,6 +356,7 @@ ShellRoot {
                 function onOpenAppearance() { output.navigate("appearance"); }
                 function onOpenPower() { output.navigate("power"); }
                 function onOpenMonitor() { output.navigate("monitor"); }
+                function onOpenWorkspaces() { output.navigate("workspaces"); }
                 function onOpenFans() { const epoch=output.popupEpoch; Qt.callLater(() => { if (output.popupEpoch !== epoch) return; output.closePopup(); if (output.popup === "") shell.openCommandCenter(); }); }
                 function onOpenEnergy() { output.navigate("energy"); }
                 function onOpenWidgets() { output.navigate("widgets"); }

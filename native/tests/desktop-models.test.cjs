@@ -38,6 +38,25 @@ test('dock reordering moves a pin without losing other pinned applications', () 
     assert.equal(launcher.reorderPin(pins, 'editor', 0.5), pins);
 });
 
+test('workspace names support Persian and reject control characters', () => {
+    const model = loadModel('WindowModel.js');
+    assert.equal(model.workspaceName('  آزمایشگاه  '), 'آزمایشگاه');
+    assert.equal(model.workspaceName('   '), '');
+    assert.equal(model.workspaceName('invalid\nname'), null);
+    assert.equal(model.workspaceName('x'.repeat(41)), null);
+});
+
+test('window focus updates preserve the floating state', () => {
+    const model = loadModel('WindowModel.js');
+    const old = model.snapshot([], [
+        {id: 1, workspace_id: 8, is_focused: true, is_floating: true},
+        {id: 2, workspace_id: 8, is_floating: false},
+    ]);
+    assert.equal(model.focus(old, 2)[0].is_floating, true);
+    assert.equal(model.update(old, {id: 2, workspace_id: 8, is_focused: true})[0].is_floating, true);
+    assert.notEqual(model.snapshot(old, [old[0], {...old[1], is_floating: true}]), old);
+});
+
 for (const filename of ['DockMotion.js', 'EnergyPolicy.js', 'ThemeIdentity.js', 'WallpaperPolicy.js', 'WidgetRegistry.js', 'WindowModel.js']) {
     test(`${filename} self-test`, () => {
         const report = loadModel(filename).selfTest();
