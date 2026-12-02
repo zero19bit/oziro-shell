@@ -20,4 +20,4 @@ for path in /usr/bin/niri /usr/bin/quickshell /usr/bin/kitty /usr/bin/dbus-run-s
 export OZIRO_LOGIN_SESSION=1 OZIRO_NESTED_PREVIEW=0 OZIRO_NOTIFICATIONS=0 OZIRO_PANEL_ONLY=0 OZIRO_DISABLE_WALLPAPER=0
 export XDG_CURRENT_DESKTOP=Oziro XDG_SESSION_DESKTOP=Oziro QT_QPA_PLATFORM=wayland NIRI_DISABLE_SYSTEM_MANAGER_NOTIFY=1
 echo "Oziro experimental login starting (no idle/suspend integration)" >&2
-exec /usr/bin/env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u DISPLAY -u NIRI_SOCKET -u HYPRLAND_INSTANCE_SIGNATURE -u NOTIFY_SOCKET -u RYOKU_POLKIT_AGENT -u QML_IMPORT_PATH -u QML2_IMPORT_PATH -u QT_QPA_PLATFORMTHEME -u DBUS_SESSION_BUS_ADDRESS /usr/bin/dbus-run-session -- /usr/bin/niri --config "$dir/session-candidate.kdl" -- /usr/bin/quickshell -p "$dir"
+exec /usr/bin/env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u DISPLAY -u NIRI_SOCKET -u HYPRLAND_INSTANCE_SIGNATURE -u NOTIFY_SOCKET -u RYOKU_POLKIT_AGENT -u QML_IMPORT_PATH -u QML2_IMPORT_PATH -u QT_QPA_PLATFORMTHEME -u DBUS_SESSION_BUS_ADDRESS /usr/bin/dbus-run-session -- /usr/bin/niri --config "$dir/session-candidate.kdl" -- /usr/bin/bash "$dir/session-supervisor.sh"

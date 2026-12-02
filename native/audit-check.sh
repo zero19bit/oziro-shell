@@ -7,9 +7,9 @@ for f in "$dir"/*.sh; do bash -n "$f"; done
 echo "PASS: all native Bash syntax"
 expect_denied() {
   if env OZIRO_NESTED_PREVIEW=1 OZIRO_LOGIN_SESSION=0 bash "$dir/$1" "${@:2}" >/dev/null 2>&1; then
-    echo "FAIL: preview action was not denied: $1 $2"; exit 1
+    echo "FAIL: preview action was not denied: $*"; exit 1
   fi
-  echo "PASS: denied $1 $2"
+  echo "PASS: denied $*"
 }
 # Preview context explicitly denies these requests before reaching any hardware command.
 expect_denied system-controls.sh wifi off
@@ -17,6 +17,7 @@ expect_denied system-controls.sh bluetooth off
 expect_denied system-controls.sh brightness 50
 expect_denied system-controls.sh profile balanced
 expect_denied lock-session.sh --check
+expect_denied session-supervisor.sh
 # Only read-only capability query for power; never call destructive operations in this test.
 out="$(env OZIRO_NESTED_PREVIEW=1 OZIRO_LOGIN_SESSION=0 bash "$dir/power-action.sh" --check)"
 grep -qx "Logout: no" <<<"$out"

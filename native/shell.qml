@@ -13,7 +13,7 @@ import "LauncherModel.js" as Applications
 
 ShellRoot {
     id: shell
-    readonly property string revision: "0.9.26-festival.1"
+    readonly property string revision: "0.9.27-festival-full.preview.1"
     // Explicit user-session IPC reload, independent of the filesystem watcher.
     IpcHandler {
         target: "oziroDev"

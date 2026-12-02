@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Oziro
+Comment=Oziro desktop on Niri
+Exec=/usr/lib/oziro-native/login-session.sh
+TryExec=/usr/lib/oziro-native/login-session.sh
+Type=Application
+DesktopNames=Oziro;

@@ -1,0 +1,48 @@
+name: Oziro Arch package
+
+on:
+  push:
+    branches: [festival-full]
+    paths: ['native/**', 'packaging/arch/**', '.github/workflows/native-package.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    container: archlinux:base
+    timeout-minutes: 18
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Prepare disposable Arch build environment
+        run: |
+          printf '%s\n' 'Server = https://archive.archlinux.org/repos/2026/11/01/$repo/os/$arch' > /etc/pacman.d/mirrorlist
+          pacman -Syyuu --needed --noconfirm base-devel git niri kitty quickshell qt6-wayland python desktop-file-utils
+          useradd --create-home builder
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and verify the native package
+        run: |
+          output="$RUNNER_TEMP/oziro-arch-package"
+          install -d -o builder -g builder "$output"
+          runuser -u builder -- env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="$PWD" bash packaging/arch/build.sh "$output" "$GITHUB_SHA"
+          cd "$output"
+          archive=(oziro-native-*.pkg.tar.zst)
+          test "${#archive[@]}" = 1
+          pacman -Qip "${archive[0]}"
+          bsdtar -tf "${archive[0]}" > payload.txt
+          bsdtar -xOf "${archive[0]}" usr/share/wayland-sessions/oziro.desktop > oziro.desktop
+          desktop-file-validate oziro.desktop
+          grep -Fx 'usr/lib/oziro-native/shell.qml' payload.txt
+          grep -Fx 'usr/lib/oziro-native/session-supervisor.sh' payload.txt
+          grep -Fx 'usr/lib/oziro-native/login-session.sh' payload.txt
+          sha256sum -- "${archive[0]}" > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oziro-arch-package
+          path: ${{ runner.temp }}/oziro-arch-package

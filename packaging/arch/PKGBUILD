@@ -1,0 +1,47 @@
+# Build from a committed tree using build.sh.
+pkgname=oziro-native
+pkgver=0.9.27preview1
+pkgrel=1
+pkgdesc='Oziro native Wayland desktop for Niri'
+arch=('x86_64')
+url='https://github.com/zero19bit/oziro-shell'
+license=('LicenseRef-Unspecified')
+depends=('bash' 'coreutils' 'dbus' 'kitty' 'niri>=26.04' 'python' 'qt6-wayland'
+         'quickshell>=0.3.2' 'systemd' 'util-linux')
+optdepends=(
+    'brightnessctl: display backlight control'
+    'bluez: Bluetooth devices'
+    'hyprlock: manual Wayland screen lock'
+    'networkmanager: Wi-Fi and Ethernet'
+    'python-gobject: NetworkManager D-Bus client'
+    'pipewire: audio providers'
+    'wireplumber: PipeWire session manager'
+    'upower: battery and AC status'
+    'power-profiles-daemon: system power profiles'
+    'thunar: file manager'
+)
+source=('oziro-native-source.tar.gz')
+sha256sums=('OZIRO_SOURCE_SHA256')
+
+check() {
+    cd "$srcdir/oziro-native"
+    bash native/audit-check.sh
+    python -B -m unittest discover -s native/tests -p 'test_*.py'
+    niri validate --config native/session-candidate.kdl
+    niri validate --config native/nested-preview.kdl
+}
+
+package() {
+    cd "$srcdir/oziro-native"
+    source native/runtime-files.sh
+    local file
+    for file in "${oziro_runtime_files[@]}"; do
+        install -Dm644 "native/$file" "$pkgdir/usr/lib/oziro-native/$file"
+    done
+    install -Dm644 native/nested-preview.kdl "$pkgdir/usr/lib/oziro-native/nested-preview.kdl"
+    install -Dm644 native/nested-preview.sh "$pkgdir/usr/lib/oziro-native/nested-preview.sh"
+    install -Dm755 native/login-session.sh "$pkgdir/usr/lib/oziro-native/login-session.sh"
+    install -Dm644 packaging/arch/oziro.desktop "$pkgdir/usr/share/wayland-sessions/oziro.desktop"
+    install -Dm644 native/README.md "$pkgdir/usr/share/doc/$pkgname/NATIVE-README.md"
+    install -Dm644 docs/full-engineering/REPOSITORY-AUDIT.md "$pkgdir/usr/share/doc/$pkgname/REPOSITORY-AUDIT.md"
+}
