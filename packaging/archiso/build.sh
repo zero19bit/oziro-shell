@@ -88,7 +88,11 @@ APPEND archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% console=tty
 EOF
 sed -i '/^\[core\]$/,/^\[extra\]$/s,^Include = /etc/pacman.d/mirrorlist$,Server = https://archive.archlinux.org/repos/2026/11/01/$repo/os/$arch,; /^\[extra\]$/,+1s,^Include = /etc/pacman.d/mirrorlist$,Server = https://archive.archlinux.org/repos/2026/11/01/$repo/os/$arch,' "$profile/pacman.conf"
 sed -i 's/menuentry "Arch Linux (/menuentry "Oziro Live (/' "$profile/grub/grub.cfg"
-mkarchiso -v -w "$work/image-work" -o "$output" "$profile"
+for attempt in 1 2 3; do
+    if LC_ALL=C mkarchiso -v -w "$work/image-work-$attempt" -o "$output" "$profile" 2>&1 | tee "$work/image-build.log"; then break; fi
+    if (( attempt == 3 )) || ! grep -Fq 'failed to retrieve some files' "$work/image-build.log"; then exit 1; fi
+    sleep $((attempt * 4))
+done
 cd -- "$output"
 printf '%s\n' "$revision" > source-commit.txt
 sha256sum oziro-live-*.iso > SHA256SUMS
