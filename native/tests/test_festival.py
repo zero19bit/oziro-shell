@@ -83,17 +83,19 @@ class AsusRecoveryTests(unittest.TestCase):
 class PayloadTests(unittest.TestCase):
     def test_payload_lists_include_every_runtime_module(self):
         runtime = {p.name for p in NATIVE.iterdir() if p.suffix in (".qml", ".js", ".svg", ".py")}
-        patterns = {
-            "preflight.sh": r"^for f in (shell\.qml [^\n]+); do$",
-            "install.sh": r"^for f in (shell\.qml [^\n]+); do$",
-            "login-session-install.sh": r"^files=\(([^\n]+)\)$",
-            "live-update.sh": r"^files=\(([^\n]+)\)$",
-        }
-        for filename, pattern in patterns.items():
+        manifest = (NATIVE / "runtime-files.sh").read_text()
+        common = re.search(r"^oziro_runtime_files=\(([^)]+)\)$", manifest, re.MULTILINE)[1].split()
+        user = re.search(r"^oziro_user_tools=\(([^)]+)\)$", manifest, re.MULTILINE)[1].split()
+        self.assertEqual(common[-1], "shell.qml")
+        for filename, extras in {
+            "preflight.sh": user, "install.sh": user, "live-update.sh": [],
+            "login-session-install.sh": ["login-session.sh", "oziro-preview.desktop"],
+        }.items():
             with self.subTest(filename=filename):
-                match = re.search(pattern, (NATIVE / filename).read_text(), re.MULTILINE)
-                self.assertIsNotNone(match)
-                entries = match[1].split()
+                script = (NATIVE / filename).read_text()
+                self.assertRegex(script, r'source "\$(?:src|dir)/runtime-files\.sh"')
+                self.assertIn('"${oziro_runtime_files[@]}"', script)
+                entries = common + extras
                 self.assertEqual(len(entries), len(set(entries)), "repeated manifest entry")
                 self.assertEqual(runtime.difference(entries), set(), "runtime files missing")
                 self.assertEqual({name for name in entries if not (NATIVE / name).is_file()}, set())
