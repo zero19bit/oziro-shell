@@ -32,23 +32,17 @@ export DISPLAY=":$(cat "$evidence/display")"
 LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEODRIVER=x11 qemu-system-x86_64 \
     -machine "q35,accel=$acceleration" -m 4096 -smp 4 -display sdl,gl=on -vga none -device virtio-vga-gl -nic none \
     -cdrom "${images[0]}" -boot d -no-reboot -serial "file:$evidence/guest.log" \
-    -monitor "unix:$evidence/monitor.sock,server,nowait" > "$evidence/qemu.log" 2>&1 &
+    -monitor none -full-screen > "$evidence/qemu.log" 2>&1 &
 vm=$!
 screen() {
+    # QEMU's monitor screendump can omit the SDL OpenGL surface. Capture what
+    # the virtual X11 display actually shows after the guest's Wayland check.
+    timeout 6s import -window root -strip -depth 8 "ppm:$evidence/desktop.ppm" || return
     python3 - "$evidence" <<'PY'
 from pathlib import Path
-import socket
 import sys
-import time
 
 evidence = Path(sys.argv[1])
-with socket.socket(socket.AF_UNIX) as monitor:
-    monitor.settimeout(4)
-    monitor.connect(str(evidence / "monitor.sock"))
-    monitor.sendall(f"screendump {evidence / 'desktop.ppm'}\n".encode())
-    deadline = time.monotonic() + 4
-    while not (evidence / "desktop.ppm").is_file() and time.monotonic() < deadline:
-        time.sleep(0.1)
 with (evidence / "desktop.ppm").open("rb") as frame:
     if frame.readline().strip() != b"P6":
         raise SystemExit("Unexpected VM framebuffer format")
@@ -65,10 +59,15 @@ PY
 }
 for ((second=0; second<210; second++)); do
     if grep -Fq OZIRO_LIVE_DISPLAY_READY "$evidence/guest.log" 2>/dev/null; then
-        sleep 2
-        screen
-        echo "PASS: live ISO rendered the Oziro desktop on an active QEMU display"
-        exit 0
+        for ((attempt=0; attempt<4; attempt++)); do
+            sleep 2
+            if screen; then
+                echo "PASS: live ISO rendered the Oziro desktop on an active QEMU display"
+                exit 0
+            fi
+        done
+        echo "The guest reported an active desktop but its QEMU window could not be verified" >&2
+        exit 1
     fi
     kill -0 "$vm" 2>/dev/null || { cat "$evidence/qemu.log"; exit 1; }
     sleep 1
