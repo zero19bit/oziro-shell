@@ -1,12 +1,5 @@
 // Experimental independent login session. No Ryoku includes or autostart.
-input {
-    touchpad {
-        tap
-        natural-scroll
-        dwt
-        tap-button-map "left-right-middle"
-    }
-}
+include optional=true "~/.config/oziro/input.kdl"
 binds {
     Print { screenshot; }
     Ctrl+Print { screenshot-screen; }

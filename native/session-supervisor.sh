@@ -18,6 +18,13 @@ shutdown() {
 }
 trap 'shutdown; exit 0' TERM INT HUP
 
+# Publish display variables to this isolated D-Bus instance for activated
+# desktop services. The user systemd environment is shared and stays separate.
+if [[ "${OZIRO_PRIVATE_BUS:-}" == 1 ]]; then
+    timeout 4s /usr/bin/dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE \
+        || echo "Oziro: private bus activation environment unavailable" >&2
+fi
+
 failures=0
 while [[ -S "$NIRI_SOCKET" ]]; do
     started=$SECONDS

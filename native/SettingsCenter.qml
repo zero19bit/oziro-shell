@@ -30,6 +30,7 @@ FloatingWindow {
     signal openClipboard()
     signal openApplications()
     signal openDisplayControls()
+    signal openInput()
     property string fileMessage: ""
     signal captureArea()
     property string section: "Appearance"
@@ -199,15 +200,12 @@ FloatingWindow {
                         MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Capture an area"; enabled: win.prefs.canCapture; trailing: "›"; onActivated: win.captureArea() }
                         MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: win.local("Screenshot Center", "مرکز تصویربرداری"); trailing: "›"; onActivated: win.openScreenshots() }
                         MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Manage keyboard shortcuts"; trailing: "›"; onActivated: win.openShortcuts() }
+                        MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: win.local("Keyboard layout and repeat", "چیدمان و تکرار کلید"); trailing: "›"; onActivated: win.openInput() }
                         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Custom app shortcuts are stored in Oziro's own configuration and do not modify the host desktop."; color: win.prefs.muted }
                     }
                     ColumnLayout {
                         visible: win.section === "Mouse and Touchpad"; Layout.fillWidth: true; spacing: 12
-                        Text {
-                            Layout.fillWidth: true; wrapMode: Text.WordWrap; color: win.prefs.muted
-                            text: win.local("The Oziro session enables tap to click, natural scrolling and disable while typing. The Niri input configuration determines pointer speed and device-specific settings.",
-                                            "نشست اوزیرو لمس برای کلیک، پیمایش طبیعی و غیرفعال‌سازی تاچ‌پد هنگام تایپ را فعال می‌کند. سرعت نشانگر و تنظیمات هر دستگاه در پیکربندی Niri تعیین می‌شوند.")
-                        }
+                        MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: win.local("Pointer speed and touchpad gestures", "سرعت نشانگر و تنظیمات تاچ‌پد"); trailing: "›"; onActivated: win.openInput() }
                     }
                     ColumnLayout {
                         visible: win.section==="Power"; Layout.fillWidth: true; spacing: 12

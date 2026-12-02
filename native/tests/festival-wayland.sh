@@ -141,7 +141,7 @@ if [[ "${1:-}" == --inside ]]; then
     terminal_closed() { ! terminal_opened; }
     eventually terminal_closed || fail 'close demo terminal'
 
-    for surface in calendar controls wifi bluetooth audio settings appearance widgets monitor screenshots welcome clipboard applications display tray shortcuts energy; do
+    for surface in calendar controls wifi bluetooth audio settings appearance widgets monitor screenshots welcome clipboard applications display input tray shortcuts energy; do
         menu "$surface"
         case "$surface" in monitor) sleep 3.4;; *) sleep 0.45;; esac
         screenshot "$surface"
@@ -271,6 +271,9 @@ quickshell --version | tee "$report/versions.txt"
 niri --version | tee -a "$report/versions.txt"
 niri validate --config "$native/nested-preview.kdl"
 niri validate --config "$native/session-candidate.kdl"
+python -I -c 'import runpy,sys; p=runpy.run_path(sys.argv[1]); print(p["render"]({**p["DEFAULTS"],"layout":"us,ir","tap":False}), end="")' \
+    "$native/input-profile.py" > "$work/input-fixture.kdl"
+niri validate --config "$work/input-fixture.kdl"
 bash "$native/audit-check.sh" | tee "$report/audit.txt"
 PYTHONPYCACHEPREFIX="$work/pycache" python -m compileall -q "$native"
 if [[ -x /usr/lib/qt6/bin/qmllint ]]; then

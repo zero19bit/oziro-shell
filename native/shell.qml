@@ -250,7 +250,7 @@ ShellRoot {
     readonly property var menus: ({
         appearance: "ThemeStudio.qml", applications: "ApplicationsCenter.qml", audio: "AudioCenter.qml", bluetooth: "BluetoothCenter.qml", calendar: "CalendarCenter.qml",
         clipboard: "ClipboardCenter.qml", controls: "ControlCenter.qml", desktop: "DesktopMenu.qml", display: "DisplayCenter.qml", energy: "EnergyCenter.qml",
-        launcher: "Launcher.qml", lock: "LockCenter.qml", monitor: "SystemMonitor.qml", notifications: "NotificationCenter.qml",
+        input: "InputCenter.qml", launcher: "Launcher.qml", lock: "LockCenter.qml", monitor: "SystemMonitor.qml", notifications: "NotificationCenter.qml",
         power: "PowerCenter.qml", screenshots: "ScreenshotCenter.qml", settings: "SettingsCenter.qml", shortcuts: "ShortcutCenter.qml",
         tray: "TrayCenter.qml", wallpaper: "WallpaperCenter.qml", widgets: "WidgetCenter.qml", wifi: "WifiCenter.qml",
         workspaces: "WorkspacesCenter.qml", welcome: "WelcomeCenter.qml"
@@ -377,6 +377,7 @@ ShellRoot {
                 function onOpenSettings() { output.navigate("settings"); }
                 function onOpenDisplay() { output.navigate("settings", "Display"); }
                 function onOpenDisplayControls() { output.navigate("display"); }
+                function onOpenInput() { output.navigate("input"); }
                 function onOpenPrivacy() { output.navigate("settings", "Privacy"); }
                 function onOpenClipboard() { output.navigate("clipboard"); }
                 function onOpenApplications() { output.navigate("applications"); }
