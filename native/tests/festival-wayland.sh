@@ -101,6 +101,10 @@ if [[ "${1:-}" == --inside ]]; then
     terminal_opened() { niri msg --json windows | jq -e 'any(.[]; .app_id == "oziro-showcase-terminal")' >/dev/null; }
     eventually terminal_opened || fail 'keyboard launcher opened native terminal'
     screenshot 04-running-app
+    terminal_id=$(niri msg --json windows | jq -er '.[] | select(.app_id == "oziro-showcase-terminal") | .id')
+    captured_window=$(python -I "$native/screenshot-capture.py" capture window "$terminal_id")
+    [[ $(jq -er '.width > 0 and .height > 0' <<<"$captured_window") == true ]] || fail 'native window screenshot'
+    python -I "$native/screenshot-capture.py" discard "$(jq -er .directory <<<"$captured_window")"
     workspace_id() { niri msg --json workspaces | jq -er '.[] | select(.is_focused) | .id'; }
     original_workspace=$(workspace_id)
     host_input key Alt+Down
@@ -109,7 +113,6 @@ if [[ "${1:-}" == --inside ]]; then
     host_input key Alt+Up
     workspace_restored() { [[ $(workspace_id) == "$original_workspace" ]]; }
     eventually workspace_restored || fail 'workspace return'
-    terminal_id=$(niri msg --json windows | jq -er '.[] | select(.app_id == "oziro-showcase-terminal") | .id')
     destination=$(niri msg --json workspaces | jq -er 'map(select(.id != '"$original_workspace"'))[0].id')
     [[ $(ipc oziroWorkspace arrange "$terminal_id" float) == true ]] || fail 'float action was not queued'
     terminal_floating() { niri msg --json windows | jq -e --argjson id "$terminal_id" 'any(.[]; .id == $id and .is_floating)' >/dev/null; }
@@ -136,7 +139,7 @@ if [[ "${1:-}" == --inside ]]; then
     terminal_closed() { ! terminal_opened; }
     eventually terminal_closed || fail 'close demo terminal'
 
-    for surface in calendar controls wifi bluetooth settings appearance widgets monitor tray shortcuts energy; do
+    for surface in calendar controls wifi bluetooth audio settings appearance widgets monitor screenshots tray shortcuts energy; do
         menu "$surface"
         case "$surface" in monitor) sleep 3.4;; *) sleep 0.45;; esac
         screenshot "$surface"

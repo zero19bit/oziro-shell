@@ -12,6 +12,8 @@ optdepends=(
     'brightnessctl: display backlight control'
     'bluez: Bluetooth devices'
     'hyprlock: manual Wayland screen lock'
+    'grim: screen and output screenshot capture'
+    'slurp: interactive region selection for screenshots'
     'networkmanager: Wi-Fi and Ethernet'
     'python-gobject: NetworkManager D-Bus client'
     'pipewire: audio providers'

@@ -243,7 +243,7 @@ ShellRoot {
         appearance: "ThemeStudio.qml", audio: "AudioCenter.qml", bluetooth: "BluetoothCenter.qml", calendar: "CalendarCenter.qml",
         controls: "ControlCenter.qml", desktop: "DesktopMenu.qml", energy: "EnergyCenter.qml",
         launcher: "Launcher.qml", lock: "LockCenter.qml", monitor: "SystemMonitor.qml", notifications: "NotificationCenter.qml",
-        power: "PowerCenter.qml", settings: "SettingsCenter.qml", shortcuts: "ShortcutCenter.qml",
+        power: "PowerCenter.qml", screenshots: "ScreenshotCenter.qml", settings: "SettingsCenter.qml", shortcuts: "ShortcutCenter.qml",
         tray: "TrayCenter.qml", wallpaper: "WallpaperCenter.qml", widgets: "WidgetCenter.qml", wifi: "WifiCenter.qml",
         workspaces: "WorkspacesCenter.qml"
     })
@@ -263,7 +263,7 @@ ShellRoot {
             property bool transientOpen: popup !== "" && !isWindow(popup)
             onTransientOpenChanged: shell.openMenuCount = Math.max(0,shell.openMenuCount+(transientOpen ? 1 : -1))
             Component.onDestruction: { if (transientOpen) shell.openMenuCount = Math.max(0,shell.openMenuCount-1); if (shell.activeMenuOutput === output) shell.activeMenuOutput = null; }
-            function isWindow(name) { return name === "settings" || name === "shortcuts" || name === "monitor"; }
+            function isWindow(name) { return name === "settings" || name === "shortcuts" || name === "monitor" || name === "screenshots"; }
             function toggle(name, position, section) {
                 if (shell.panelOnly || (popupLoader.item && popupLoader.item.dismissBlocked === true)) return;
                 if (popup === name) { closePopup(); return; }
@@ -366,6 +366,7 @@ ShellRoot {
                 function onOpenPower() { output.navigate("power"); }
                 function onOpenMonitor() { output.navigate("monitor"); }
                 function onOpenWorkspaces() { output.navigate("workspaces"); }
+                function onOpenScreenshots() { output.navigate("screenshots"); }
                 function onOpenFans() { const epoch=output.popupEpoch; Qt.callLater(() => { if (output.popupEpoch !== epoch) return; output.closePopup(); if (output.popup === "") shell.openCommandCenter(); }); }
                 function onOpenEnergy() { output.navigate("energy"); }
                 function onOpenWidgets() { output.navigate("widgets"); }

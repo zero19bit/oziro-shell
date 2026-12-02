@@ -25,6 +25,7 @@ FloatingWindow {
     signal openLauncher()
     signal openMonitor()
     signal openWorkspaces()
+    signal openScreenshots()
     signal captureArea()
     property string section: "Appearance"
     readonly property bool persian: prefs.persianInterface
@@ -190,6 +191,7 @@ FloatingWindow {
                         Text { Layout.fillWidth: true; text: "Screenshot shortcuts (Oziro login)"; color: win.prefs.foreground; font.weight: Font.Medium }
                         Text { Layout.fillWidth: true; text: "Print / Super+Shift+S  ·  Select area\nCtrl+Print / Super+Shift+3  ·  Focused screen\nAlt+Print / Super+Shift+4  ·  Focused window"; color: win.prefs.muted; wrapMode: Text.WordWrap }
                         MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Capture an area"; enabled: win.prefs.canCapture; trailing: "›"; onActivated: win.captureArea() }
+                        MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: win.local("Screenshot Center", "مرکز تصویربرداری"); trailing: "›"; onActivated: win.openScreenshots() }
                         MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Manage keyboard shortcuts"; trailing: "›"; onActivated: win.openShortcuts() }
                         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Custom app shortcuts are stored in Oziro's own configuration and do not modify the host desktop."; color: win.prefs.muted }
                     }
