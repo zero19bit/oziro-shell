@@ -31,7 +31,8 @@ FloatingWindow {
     property int manualDutyDraft: 80
     property var manualBackups: []
     property string manualBackupError: ""
-    readonly property var currentManualBackup: manualBackups.find(entry => entry.profile===curveProfile && String(entry.fan).toUpperCase()===String(curveFan).toUpperCase()) || null
+    readonly property var currentManualBackup: manualBackups.find(entry =>
+        sameIdentifier(entry.profile, curveProfile) && sameIdentifier(entry.fan, curveFan)) || null
     readonly property bool canChange: !prefs.nestedPreview && Quickshell.env("OZIRO_LOGIN_SESSION")==="1"
     readonly property bool asusBusy: asusProbe.running || asusAction.running
     readonly property string draftKey: curveProfile + "|" + curveFan
@@ -39,11 +40,14 @@ FloatingWindow {
     readonly property var shownPoints: drafts[draftKey] !== undefined ? drafts[draftKey] : (currentCurve ? currentCurve.points : [])
     readonly property bool dirty: drafts[draftKey] !== undefined
     readonly property bool draftValid: win.validateDraft(shownPoints)
+    function sameIdentifier(left, right) {
+        return String(left).trim().toLowerCase() === String(right).trim().toLowerCase();
+    }
     function findCurveFor(fan) {
         if (!asusState || !Array.isArray(asusState.fanProfiles)) return null;
-        const profile=asusState.fanProfiles.find(p=>p.profile===curveProfile);
+        const profile=asusState.fanProfiles.find(p=>sameIdentifier(p.profile,curveProfile));
         if (!profile || !Array.isArray(profile.curves)) return null;
-        return profile.curves.find(c=>c.fan===fan) || null;
+        return profile.curves.find(c=>sameIdentifier(c.fan,fan)) || null;
     }
     function validateDraft(points) {
         if (!Array.isArray(points) || points.length!==8) return false;

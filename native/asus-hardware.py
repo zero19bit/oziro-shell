@@ -178,7 +178,7 @@ def manual_backup_path():
 
 def load_manual_backups():
     path = manual_backup_path()
-    if path.is_symlink():
+    if path.is_symlink() or path.parent.is_symlink():
         raise RuntimeError("Manual fan backup path is a symlink")
     if not path.exists():
         return {}
@@ -186,18 +186,24 @@ def load_manual_backups():
         raise RuntimeError("Manual fan backup file is unsafe or too large; refusing to modify it")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise RuntimeError("Manual fan backup file cannot be read: " + str(exc))
     version = data.get("version") if isinstance(data, dict) else None
-    if version not in (1, 2) or not isinstance(data.get("curves"), dict):
+    if type(version) is not int or version not in (1, 2) or not isinstance(data.get("curves"), dict):
         raise RuntimeError("Manual fan backup file has an unsupported format")
     backups = {}
     for key, entry in data["curves"].items():
         if not isinstance(key, str) or "|" not in key or not isinstance(entry, dict):
             raise RuntimeError("Manual fan backup file contains an invalid entry")
-        profile, fan = key.split("|", 1)
-        if profile not in PROFILES or fan not in FANS or type(entry.get("enabled")) is not bool:
-            raise RuntimeError("Manual fan backup file contains an invalid profile or fan")
+        try:
+            profile, fan = key.split("|", 1)
+            canonical_key = canonical_profile(profile) + "|" + canonical_fan(fan)
+        except ValueError as exc:
+            raise RuntimeError("Manual fan backup file contains an invalid profile or fan") from exc
+        if canonical_key in backups:
+            raise RuntimeError("Manual fan backup file contains duplicate entries for " + canonical_key)
+        if type(entry.get("enabled")) is not bool:
+            raise RuntimeError("Manual fan backup file contains an invalid enabled state")
         try:
             points = validate_points(entry.get("points"))
             manual_points = []
@@ -208,7 +214,7 @@ def load_manual_backups():
                 manual_points = [validate_points(item) for item in raw_manual_points]
         except (ValueError, TypeError) as exc:
             raise RuntimeError("Manual fan backup file contains an invalid curve: " + str(exc))
-        backups[key] = {
+        backups[canonical_key] = {
             "points": points,
             "enabled": entry["enabled"],
             "manualPoints": manual_points,
