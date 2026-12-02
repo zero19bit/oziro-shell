@@ -141,13 +141,6 @@ if [[ "${1:-}" == --inside ]]; then
     terminal_closed() { ! terminal_opened; }
     eventually terminal_closed || fail 'close demo terminal'
 
-    menu settings
-    sleep 0.4
-    host_input mousemove --window "$window" 75 299 click 1
-    sleep 0.4
-    screenshot dock-options
-    ipc oziroMenu dismiss
-
     for surface in calendar controls wifi bluetooth audio settings appearance widgets monitor screenshots welcome clipboard applications display input tray shortcuts energy; do
         menu "$surface"
         case "$surface" in monitor) sleep 3.4;; *) sleep 0.45;; esac
@@ -248,6 +241,25 @@ if [[ "${1:-}" == --inside ]]; then
     sleep 3.3
     bash "$native/measure.sh" "$shell_pid" monitor-open 7 | tee -a "$report/performance.txt"
     ipc oziroMenu dismiss
+
+    menu settings
+    sleep 0.4
+    host_input mousemove --window "$window" 75 299 click 1
+    sleep 0.4
+    screenshot dock-options
+    host_input mousemove --window "$window" 385 270 click 1
+    ipc oziroMenu dismiss
+    sleep 0.4
+    host_input mousemove --window "$window" 39 333
+    tip_visible() { niri msg --json layers | jq -e 'any(.[]; .namespace == "oziro-tooltip")' >/dev/null; }
+    eventually tip_visible || fail 'tooltip at the vertical dock'
+    screenshot dock-left
+    before=$(wc -l < "$report/quickshell.log")
+    host_input click 1
+    left_dock_launched() { tail -n "+$((before + 1))" "$report/quickshell.log" | grep -q 'Oziro menu opened: launcher'; }
+    eventually left_dock_launched || fail 'left dock activated the launcher'
+    ipc oziroMenu dismiss
+    echo 'PASS: Settings moved the dock to the left edge, with hover and launcher activation'
     echo 'PASS: isolated Wayland shell, context click, launcher, dock drag, workspace navigation, menus and notification reload'
     exit 0
 fi
