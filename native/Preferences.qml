@@ -40,6 +40,7 @@ Scope {
     property int dockIconSize: 46
     property bool clock24Hour: true
     property bool quietNotifications: false
+    property string interfaceLanguage: "system"
     property bool resettingAppearance: false
     function resetAppearance() {
         resettingAppearance = true;
@@ -103,6 +104,7 @@ Scope {
                 dockIconSize = boundedInt(data.dockIconSize, 46, 36, 64);
                 if (typeof data.clock24Hour === "boolean") clock24Hour = data.clock24Hour;
                 if (typeof data.quietNotifications === "boolean") quietNotifications = data.quietNotifications;
+                if (["system", "en", "fa"].includes(data.interfaceLanguage)) interfaceLanguage = data.interfaceLanguage;
                 if (["adaptive","balanced","eco"].includes(data.energyMode)) energyMode = data.energyMode;
                 if (typeof data.suspendDockOnBattery === "boolean") suspendDockOnBattery = data.suspendDockOnBattery;
                 widgetExtensions = Registry.normalizeExtensions(data.widgetExtensions);
@@ -126,6 +128,7 @@ Scope {
             dockEnabled: dockEnabled, dockMagnification: dockMagnification, pinnedApps: pinnedApps,
             customAccent: customAccent, panelHeight: panelHeight,
             dockIconSize: dockIconSize, clock24Hour: clock24Hour, quietNotifications: quietNotifications,
+            interfaceLanguage: interfaceLanguage,
             widgetExtensions: widgetExtensions, enabledWidgets: enabledWidgets,
             wallpaper: wallpaper
         }, null, 2) + "\n");
@@ -144,6 +147,7 @@ Scope {
     onDockIconSizeChanged: save()
     onClock24HourChanged: save()
     onQuietNotificationsChanged: save()
+    onInterfaceLanguageChanged: save()
     FileView {
         id: file
         path: Quickshell.env("OZIRO_NESTED_PREVIEW") === "1" ? "" : prefs.settingsPath

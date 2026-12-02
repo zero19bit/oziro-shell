@@ -10,6 +10,7 @@ ShellPopup {
     signal openSettings()
     signal openWifi()
     signal openBluetooth()
+    signal openAudio()
     signal openEnergy()
     signal openFans()
     signal openWidgets()
@@ -114,6 +115,7 @@ ShellPopup {
                     MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Bluetooth devices"; trailing: "›"; onActivated: win.openBluetooth() }
                     Text { Layout.fillWidth: true; visible: win.radioMessage !== ""; wrapMode: Text.WordWrap; text: win.radioMessage; color: win.prefs.muted; font.pixelSize: 11 }
                     SectionLabel { prefs: win.prefs; label: "DISPLAY & SOUND" }
+                    MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Audio devices and streams"; trailing: "›"; onActivated: win.openAudio() }
                     Rectangle {
                         id: levels
                         Layout.fillWidth: true

@@ -74,6 +74,15 @@ test('monitor does not attribute CPU ticks to a reused process ID', () => {
     assert.equal(monitor.processes(current, previous, 2, 100)[1].cpu, 25);
 });
 
+test('settings directory searches both languages and keeps all sections accessible', () => {
+    const directory = loadModel('SettingsDirectory.js');
+    assert.equal(directory.sections.length, 23);
+    assert.deepEqual(Array.from(directory.filter('  driver ')), []);
+    assert.equal(directory.filter(' صفحه کلید ')[0][0], 'Keyboard');
+    assert.equal(directory.filter('scroll tap')[0][0], 'Mouse and Touchpad');
+    assert.equal(directory.title('Appearance', true), 'ظاهر');
+});
+
 for (const filename of ['DockMotion.js', 'EnergyPolicy.js', 'ThemeIdentity.js', 'WallpaperPolicy.js', 'WidgetRegistry.js', 'WindowModel.js']) {
     test(`${filename} self-test`, () => {
         const report = loadModel(filename).selfTest();

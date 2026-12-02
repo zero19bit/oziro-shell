@@ -14,7 +14,8 @@ oziro_runtime_files=(
     system-monitor.py TrayCenter.qml SettingsCenter.qml ShortcutCenter.qml shortcuts.py
     PowerCenter.qml power-action.sh LockCenter.qml oziro-lock.conf lock-session.sh
     energy-status.sh power-sample.sh SystemControls.qml system-controls.sh power-provider.py
-    PowerDetails.qml WorkspacesCenter.qml ActivityGraph.qml MonitorModel.js
+    PowerDetails.qml WorkspacesCenter.qml ActivityGraph.qml MonitorModel.js SettingsDirectory.js
+    AudioCenter.qml
     NotificationBackend.qml NotificationCenter.qml NotificationToast.qml session-candidate.kdl
     runtime-files.sh shell.qml
 )

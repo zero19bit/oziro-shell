@@ -11,10 +11,12 @@ ShellRoot {
                 preferences.theme = "cyber";
                 preferences.pinnedApps = ["org.example.Editor", "foot"];
                 preferences.quietNotifications = true;
+                preferences.interfaceLanguage = "fa";
                 preferences.setWidgetConfig([], ["memory", "clock"]);
                 if (preferences.status !== "Settings saved") { console.error(preferences.status); Qt.exit(3); return; }
             } else if (preferences.theme !== "cyber" || preferences.enabledWidgets.join(",") !== "memory,clock"
-                    || preferences.pinnedApps.join(",") !== "org.example.Editor,foot" || !preferences.quietNotifications) {
+                    || preferences.pinnedApps.join(",") !== "org.example.Editor,foot" || !preferences.quietNotifications
+                    || preferences.interfaceLanguage !== "fa") {
                 console.error("Preferences did not round-trip", preferences.status);
                 Qt.exit(4);
                 return;

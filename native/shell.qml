@@ -209,6 +209,9 @@ ShellRoot {
     readonly property bool notificationRequested: !panelOnly && ((loginSession && !nestedPreview)
         || (Quickshell.env("OZIRO_NOTIFICATIONS") === "1" && Quickshell.env("OZIRO_PRIVATE_BUS") === "1"))
     property alias quietNotifications: settings.quietNotifications
+    property alias interfaceLanguage: settings.interfaceLanguage
+    readonly property bool persianInterface: interfaceLanguage === "fa"
+        || (interfaceLanguage === "system" && Qt.locale().name.toLowerCase().startsWith("fa"))
     property int openMenuCount: 0
     property var activeMenuOutput: null
     readonly property var notificationBackend: notificationLoader.active ? notificationLoader.item : null
@@ -237,7 +240,7 @@ ShellRoot {
     SystemClock { id: clock; precision: SystemClock.Minutes }
     PwObjectTracker { objects: Pipewire.defaultAudioSink ? [Pipewire.defaultAudioSink] : [] }
     readonly property var menus: ({
-        appearance: "ThemeStudio.qml", bluetooth: "BluetoothCenter.qml", calendar: "CalendarCenter.qml",
+        appearance: "ThemeStudio.qml", audio: "AudioCenter.qml", bluetooth: "BluetoothCenter.qml", calendar: "CalendarCenter.qml",
         controls: "ControlCenter.qml", desktop: "DesktopMenu.qml", energy: "EnergyCenter.qml",
         launcher: "Launcher.qml", lock: "LockCenter.qml", monitor: "SystemMonitor.qml", notifications: "NotificationCenter.qml",
         power: "PowerCenter.qml", settings: "SettingsCenter.qml", shortcuts: "ShortcutCenter.qml",
@@ -261,7 +264,7 @@ ShellRoot {
             onTransientOpenChanged: shell.openMenuCount = Math.max(0,shell.openMenuCount+(transientOpen ? 1 : -1))
             Component.onDestruction: { if (transientOpen) shell.openMenuCount = Math.max(0,shell.openMenuCount-1); if (shell.activeMenuOutput === output) shell.activeMenuOutput = null; }
             function isWindow(name) { return name === "settings" || name === "shortcuts" || name === "monitor"; }
-            function toggle(name, position) {
+            function toggle(name, position, section) {
                 if (shell.panelOnly || (popupLoader.item && popupLoader.item.dismissBlocked === true)) return;
                 if (popup === name) { closePopup(); return; }
                 if (!isWindow(name) && shell.activeMenuOutput && shell.activeMenuOutput !== output) {
@@ -276,11 +279,12 @@ ShellRoot {
                 if (name === "bluetooth") console.info("Oziro Bluetooth: opening panel");
                 const properties = {screen: output.modelData, prefs: shell};
                 if (position) properties.contextPosition = position;
+                if (name === "settings" && section) properties.section = section;
                 popupLoader.setSource(Qt.resolvedUrl(shell.menus[name]), properties);
             }
-            function navigate(name) {
+            function navigate(name, section) {
                 const epoch = popupEpoch;
-                Qt.callLater(() => { if (popupEpoch === epoch) toggle(name); });
+                Qt.callLater(() => { if (popupEpoch === epoch) toggle(name, null, section); });
             }
             function closePopup() {
                 if (popupLoader.item && popupLoader.item.dismissBlocked === true) return;
@@ -352,6 +356,11 @@ ShellRoot {
                 }
                 function onOpenLauncher() { output.navigate("launcher"); }
                 function onOpenSettings() { output.navigate("settings"); }
+                function onOpenDisplay() { output.navigate("settings", "Display"); }
+                function onReloadShell() {
+                    const epoch = output.popupEpoch;
+                    Qt.callLater(() => { if (output.popupEpoch === epoch) Quickshell.reload(false); });
+                }
                 function onOpenShortcuts() { output.navigate("shortcuts"); }
                 function onOpenAppearance() { output.navigate("appearance"); }
                 function onOpenPower() { output.navigate("power"); }
@@ -366,6 +375,7 @@ ShellRoot {
                 function onOpenNotifications() { output.navigate("notifications"); }
                 function onOpenControls() { output.navigate("controls"); }
                 function onOpenBluetooth() { output.navigate("bluetooth"); }
+                function onOpenAudio() { output.navigate("audio"); }
                 function onOpenWifi() { output.navigate("wifi"); }
                 function onCaptureArea() {
                     const epoch = output.popupEpoch;

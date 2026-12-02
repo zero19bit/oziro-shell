@@ -7,9 +7,13 @@ ShellPopup {
     signal openSettings()
     signal openWallpaper()
     signal openWidgets()
+    signal openAppearance()
+    signal openDisplay()
+    signal openWorkspaces()
+    signal reloadShell()
     signal captureArea()
     menuWidth: 250
-    menuHeight: 202
+    menuHeight: 344
 
     Rectangle {
         x: win.bodyX; y: win.bodyY; width: win.bodyWidth; height: win.bodyHeight
@@ -23,6 +27,10 @@ ShellPopup {
             MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Widgets"; onActivated: win.openWidgets() }
             MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Capture area"; enabled: win.prefs.canCapture; onActivated: win.captureArea() }
             MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "System settings"; onActivated: win.openSettings() }
+            MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Display settings"; onActivated: win.openDisplay() }
+            MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Theme Studio"; onActivated: win.openAppearance() }
+            MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Workspaces"; enabled: win.prefs.compositorReady; onActivated: win.openWorkspaces() }
+            MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: "Reload shell"; onActivated: win.reloadShell() }
             Item { Layout.fillHeight: true }
         }
     }
