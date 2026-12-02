@@ -58,7 +58,9 @@ EOF
 cat > "$root/etc/profile.d/oziro-live.sh" <<'EOF'
 if [ "${USER:-}" = oziro-live ] && [ "$(tty)" = /dev/tty1 ]; then
     if case " $(cat /proc/cmdline) " in *" oziro.recovery=1 "*) false;; *) true;; esac; then
-        /usr/lib/oziro-native/live-session.sh || printf 'Open the desktop with /usr/lib/oziro-native/live-session.sh\n'
+        printf 'Starting Oziro live session on tty1\n' | systemd-cat --identifier=oziro-live
+        /usr/lib/oziro-native/live-session.sh 2>&1 | systemd-cat --identifier=oziro-live
+        printf 'Open the desktop with /usr/lib/oziro-native/live-session.sh\n'
     else
         printf 'Oziro recovery shell. Use /usr/lib/oziro-native/live-session.sh to open the desktop.\n'
     fi
