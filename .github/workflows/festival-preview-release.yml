@@ -1,0 +1,75 @@
+name: Publish a verified Oziro festival preview
+
+on:
+  push:
+    branches: [festival-full]
+    paths: ['packaging/arch/release-preview.json']
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency: oziro-festival-preview-publication
+
+jobs:
+  publish:
+    if: github.repository == 'zero19bit/oziro-shell'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      attestations: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Confirm the requested release matches successful native checks
+        run: |
+          set -euo pipefail
+          manifest=packaging/arch/release-preview.json
+          commit=$(jq -er '.commit | select(test("^[0-9a-f]{40}$"))' "$manifest")
+          tag=$(jq -er '.tag | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+-festival-full-preview\\.[0-9]+$"))' "$manifest")
+          wayland=$(jq -er '.wayland | tostring | select(test("^[0-9]+$"))' "$manifest")
+          package=$(jq -er '.package | tostring | select(test("^[0-9]+$"))' "$manifest")
+          for pair in "$wayland:festival-wayland" "$package:native-package"; do
+              run_id=${pair%:*}
+              workflow=.github/workflows/${pair#*:}.yml
+              gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id" \
+                | jq -e --arg sha "$commit" --arg workflow "$workflow" \
+                  '.head_sha == $sha and .head_branch == "festival-full" and .path == $workflow and .conclusion == "success"' >/dev/null
+          done
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "Release already published. Use a new preview version for a different source."
+              exit 0
+          fi
+          area=$(mktemp -d)
+          trap 'rm -rf -- "$area"' EXIT
+          gh run download "$package" --repo "$GITHUB_REPOSITORY" -n oziro-arch-package -D "$area/package"
+          gh run download "$wayland" --repo "$GITHUB_REPOSITORY" -n oziro-wayland-evidence -D "$area/wayland"
+          (
+              cd "$area/package"
+              test "$(cat source-commit.txt)" = "$commit"
+              sha256sum -c SHA256SUMS
+              pkgs=(oziro-native-*.pkg.tar.zst)
+              test "${#pkgs[@]}" = 1
+              gh attestation verify "${pkgs[0]}" --repo "$GITHUB_REPOSITORY" \
+                --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/native-package.yml"
+          )
+          (
+              cd "$area/wayland"
+              test "$(cat wayland-status)" = 0
+              zip -q "$area/oziro-wayland-evidence.zip" ./*.png versions.txt performance.txt
+          )
+          cp docs/festival-hybrid/RELEASE-NOTES.md "$area/release.md"
+          {
+              printf '\n[Verified source](https://github.com/%s/commit/%s)\n\n' "$GITHUB_REPOSITORY" "$commit"
+              printf '[Wayland evidence](https://github.com/%s/actions/runs/%s) · [Arch build and attestation](https://github.com/%s/actions/runs/%s)\n' \
+                  "$GITHUB_REPOSITORY" "$wayland" "$GITHUB_REPOSITORY" "$package"
+          } >> "$area/release.md"
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$commit" \
+            --title "Oziro Harekat Festival Full Preview" --prerelease --notes-file "$area/release.md" \
+            "$area/package/"*.pkg.tar.zst "$area/package/SHA256SUMS" "$area/package/source-commit.txt" \
+            "$area/oziro-wayland-evidence.zip"

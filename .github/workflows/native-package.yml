@@ -3,7 +3,7 @@ name: Oziro Arch package
 on:
   push:
     branches: [festival-full]
-    paths: ['native/**', 'packaging/arch/**', '.github/workflows/native-package.yml']
+    paths: ['native/**', 'packaging/arch/**', 'docs/festival-hybrid/**', '.github/workflows/native-package.yml']
   workflow_dispatch:
 
 permissions:

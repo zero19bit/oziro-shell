@@ -3,7 +3,7 @@ name: Festival Wayland checks
 on:
   push:
     branches: [festival-showcase, festival-full]
-    paths: ['native/**', 'packaging/**', '.github/workflows/festival-wayland.yml']
+    paths: ['native/**', 'packaging/**', 'docs/festival-hybrid/**', '.github/workflows/festival-wayland.yml']
   pull_request:
     branches: [festival-full]
     paths: ['native/**', 'packaging/**', '.github/workflows/festival-wayland.yml']
