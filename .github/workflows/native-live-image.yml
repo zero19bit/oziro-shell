@@ -23,7 +23,11 @@ jobs:
       - name: Install build tools in disposable Arch container
         run: |
           printf '%s\n' 'Server = https://archive.archlinux.org/repos/2026/11/01/$repo/os/$arch' > /etc/pacman.d/mirrorlist
-          pacman -Syyuu --needed --noconfirm archiso git grub niri
+          for attempt in 1 2 3; do
+            if pacman -Syyuu --needed --noconfirm archiso git grub niri; then break; fi
+            if (( attempt == 3 )); then exit 1; fi
+            sleep $((attempt * 4))
+          done
       - uses: actions/checkout@v4
         with:
           persist-credentials: false

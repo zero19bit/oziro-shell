@@ -21,7 +21,11 @@ jobs:
       - name: Prepare disposable Arch build environment
         run: |
           printf '%s\n' 'Server = https://archive.archlinux.org/repos/2026/11/01/$repo/os/$arch' > /etc/pacman.d/mirrorlist
-          pacman -Syyuu --needed --noconfirm base-devel git niri kitty quickshell qt6-wayland python desktop-file-utils
+          for attempt in 1 2 3; do
+            if pacman -Syyuu --needed --noconfirm base-devel git niri kitty quickshell qt6-wayland python desktop-file-utils; then break; fi
+            if (( attempt == 3 )); then exit 1; fi
+            sleep $((attempt * 4))
+          done
           useradd --create-home builder
       - uses: actions/checkout@v4
         with:

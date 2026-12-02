@@ -23,7 +23,11 @@ jobs:
       - name: Prepare disposable Arch runner
         run: |
           printf '%s\n' 'Server = https://archive.archlinux.org/repos/2026/11/01/$repo/os/$arch' > /etc/pacman.d/mirrorlist
-          pacman -Syyuu --noconfirm --needed git niri quickshell qt6-wayland mesa xorg-server-xvfb xorg-xkbcomp libxcursor libxrandr libxi xdotool dbus hicolor-icon-theme ttf-dejavu foot libnotify grim python python-gobject nodejs jq procps-ng wl-clipboard
+          for attempt in 1 2 3; do
+            if pacman -Syyuu --noconfirm --needed git niri quickshell qt6-wayland mesa xorg-server-xvfb xorg-xkbcomp libxcursor libxrandr libxi xdotool dbus hicolor-icon-theme ttf-dejavu foot libnotify grim python python-gobject nodejs jq procps-ng wl-clipboard; then break; fi
+            if (( attempt == 3 )); then exit 1; fi
+            sleep $((attempt * 4))
+          done
           useradd --create-home showcase
       - uses: actions/checkout@v4
         with:
