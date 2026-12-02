@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Wayland
 import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
 
@@ -26,6 +27,7 @@ PanelWindow {
     anchors { top: bar.prefs.layoutMode !== "bottom"; bottom: bar.prefs.layoutMode === "bottom"; left: true; right: true }
     margins { top: bar.prefs.layoutMode === "floating" ? 6 : 0; left: bar.prefs.layoutMode === "floating" ? 10 : 0; right: bar.prefs.layoutMode === "floating" ? 10 : 0 }
     implicitHeight: bar.prefs.panelHeight
+    WlrLayershell.namespace: "oziro-panel"
     color: "transparent"
     Rectangle {
         anchors.fill: parent

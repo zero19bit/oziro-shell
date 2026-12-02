@@ -32,12 +32,17 @@ export DISPLAY=":$(cat "$evidence/display")"
 LIBGL_ALWAYS_SOFTWARE=1 SDL_VIDEODRIVER=x11 qemu-system-x86_64 \
     -machine "q35,accel=$acceleration" -m 4096 -smp 4 -display sdl,gl=on -vga none -device virtio-vga-gl -nic none \
     -cdrom "${images[0]}" -boot d -no-reboot -serial "file:$evidence/guest.log" \
-    -monitor none -full-screen > "$evidence/qemu.log" 2>&1 &
+    -monitor none > "$evidence/qemu.log" 2>&1 &
 vm=$!
 screen() {
     # QEMU's monitor screendump can omit the SDL OpenGL surface. Capture what
     # the virtual X11 display actually shows after the guest's Wayland check.
-    timeout 6s import -window root -strip -depth 8 "ppm:$evidence/desktop.ppm" || return
+    local window
+    window=$(xdotool search --onlyvisible --name '^QEMU' | sed -n '1p') || return
+    [[ -n "$window" ]] || return 1
+    timeout 6s xdotool windowmove "$window" 0 0 windowsize "$window" 1440 900 || return
+    sleep 0.4
+    timeout 6s import -window "$window" -strip -depth 8 "ppm:$evidence/desktop.ppm" || return
     python3 - "$evidence" <<'PY'
 from pathlib import Path
 import sys
@@ -55,6 +60,11 @@ if width < 600 or height < 400 or len(pixels) != width * height * 3:
 blue = sum(pixels[i + 2] > pixels[i] + 15 for i in range(0, len(pixels), 12))
 if blue < width * height / 40:
     raise SystemExit("The framebuffer did not show Oziro's dark blue wallpaper")
+def chrome(start, end):
+    return sum(min(pixels[i:i+3]) > 120 for i in range(start * width * 3, end * width * 3, 3))
+
+if chrome(0, 50) < 40 or chrome(height - 70, height) < 40:
+    raise SystemExit("The framebuffer did not expose both the top panel and dock")
 PY
 }
 for ((second=0; second<210; second++)); do
