@@ -15,6 +15,7 @@ Scope {
     property bool suspendDockOnBattery: false
     property bool dockEnabled: false
     property bool dockMagnification: true
+    property string dockEdge: "auto"
     property var pinnedApps: []
     property var wallpaper: WallpaperPolicy.normalize(null)
     function setWallpaper(config) { wallpaper = WallpaperPolicy.normalize(config); save(); }
@@ -54,6 +55,7 @@ Scope {
         panelHeight = 32;
         dockIconSize = 46;
         dockMagnification = true;
+        dockEdge = "auto";
         layoutMode = "top";
         clock24Hour = true;
         appearanceFont = "system";
@@ -112,6 +114,7 @@ Scope {
                 if (typeof data.autoEco === "boolean") autoEco = data.autoEco;
                 if (typeof data.dockEnabled === "boolean") dockEnabled = data.dockEnabled;
                 if (typeof data.dockMagnification === "boolean") dockMagnification = data.dockMagnification;
+                if (["auto", "left", "right"].includes(data.dockEdge)) dockEdge = data.dockEdge;
                 if (Array.isArray(data.pinnedApps)) pinnedApps = [...new Set(data.pinnedApps.filter(id =>
                     typeof id === "string" && id.length > 0 && id.length <= 256))].slice(0,12);
                 if (typeof data.customAccent === "string" && /^#[0-9a-fA-F]{6}$/.test(data.customAccent)) customAccent = data.customAccent;
@@ -151,7 +154,7 @@ Scope {
             version: 1, appearanceRevision: 2, theme: theme, layoutMode: layoutMode,
             reduceEffects: reduceEffects, autoEco: autoEco,
             energyMode: energyMode, suspendDockOnBattery: suspendDockOnBattery,
-            dockEnabled: dockEnabled, dockMagnification: dockMagnification, pinnedApps: pinnedApps,
+            dockEnabled: dockEnabled, dockMagnification: dockMagnification, dockEdge: dockEdge, pinnedApps: pinnedApps,
             customAccent: customAccent, panelHeight: panelHeight,
             dockIconSize: dockIconSize, clock24Hour: clock24Hour, quietNotifications: quietNotifications,
             interfaceLanguage: interfaceLanguage, completedWelcome: completedWelcome,
@@ -168,6 +171,7 @@ Scope {
     onSuspendDockOnBatteryChanged: save()
     onDockEnabledChanged: save()
     onDockMagnificationChanged: save()
+    onDockEdgeChanged: save()
     onPinnedAppsChanged: save()
     onCustomAccentChanged: save()
     onPanelHeightChanged: save()

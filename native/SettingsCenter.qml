@@ -57,6 +57,7 @@ FloatingWindow {
                 }
                 TextField {
                     id: search
+                    palette: OziroPalette { prefs: win.prefs }
                     Layout.fillWidth: true
                     placeholderText: win.local("Search settings", "جست‌وجوی تنظیمات")
                     Accessible.name: placeholderText
@@ -146,6 +147,18 @@ FloatingWindow {
                         visible: win.section==="Dock"; Layout.fillWidth: true; spacing: 12
                         RowLayout { Layout.fillWidth: true; Text { Layout.fillWidth: true; text: win.local("Show Dock", "نمایش داک"); color: win.prefs.foreground } Switch { Accessible.name: win.local("Show Dock", "نمایش داک"); checked: win.prefs.dockEnabled; onToggled: win.prefs.dockEnabled=checked } }
                         RowLayout { Layout.fillWidth: true; Text { Layout.fillWidth: true; text: win.local("Dock magnification", "بزرگ‌نمایی داک"); color: win.prefs.foreground } Switch { Accessible.name: win.local("Dock magnification", "بزرگ‌نمایی داک"); checked: win.prefs.dockMagnification; onToggled: win.prefs.dockMagnification=checked } }
+                        Text { text: win.local("Dock position", "موقعیت داک"); color: win.prefs.muted }
+                        Flow {
+                            Layout.fillWidth: true; spacing: 6
+                            Repeater {
+                                model: [["auto", win.local("Opposite panel", "مقابل نوار")], ["left", win.local("Left", "چپ")], ["right", win.local("Right", "راست")]]
+                                Chip {
+                                    required property var modelData
+                                    prefs: win.prefs; label: modelData[1]; selected: win.prefs.dockEdge === modelData[0]
+                                    onActivated: win.prefs.dockEdge = modelData[0]
+                                }
+                            }
+                        }
                         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: win.local("Drag pinned icons to reorder them when the Dock fits on screen.", "اگر داک در نمایشگر جا می‌شود، برای تغییر ترتیب آیکون‌ها آن‌ها را بکشید."); color: win.prefs.muted; font.pixelSize: 12 }
                         Text { Layout.fillWidth: true; visible: win.prefs.eco; wrapMode: Text.WordWrap; text: "Magnification paused · " + win.prefs.energyReason; color: win.prefs.muted; font.pixelSize: 12 }
                         MenuRow { Layout.fillWidth: true; visible: win.prefs.eco; prefs: win.prefs; label: "Use Balanced energy mode"; trailing: "›"; onActivated: win.prefs.selectEnergyMode("balanced") }

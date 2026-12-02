@@ -141,6 +141,13 @@ if [[ "${1:-}" == --inside ]]; then
     terminal_closed() { ! terminal_opened; }
     eventually terminal_closed || fail 'close demo terminal'
 
+    menu settings
+    sleep 0.4
+    host_input mousemove --window "$window" 75 299 click 1
+    sleep 0.4
+    screenshot dock-options
+    ipc oziroMenu dismiss
+
     for surface in calendar controls wifi bluetooth audio settings appearance widgets monitor screenshots welcome clipboard applications display input tray shortcuts energy; do
         menu "$surface"
         case "$surface" in monitor) sleep 3.4;; *) sleep 0.45;; esac

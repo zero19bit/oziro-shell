@@ -11,10 +11,12 @@ FocusScope {
     property bool running: false
     property bool selected: false
     property bool inverted: false
+    property bool vertical: false
     property real waveFactor: 0
     property real dragOffset: 0
     property bool reordering: false
     readonly property bool animated: prefs.dockMagnification && !prefs.eco
+    readonly property real lift: (inverted ? 1 : -1) * (2 + waveFactor * 10)
     // Checked lookup returns an empty URL instead of Quickshell's missing texture.
     readonly property url fallbackSource: Qt.resolvedUrl("dock-apps.svg")
     readonly property string checkedIcon: iconName ? Quickshell.iconPath(iconName, true) : ""
@@ -36,7 +38,11 @@ FocusScope {
     Timer { id: tipDelay; interval: 450; repeat: false; onTriggered: icon.tipReady = icon.wantsTip }
     Loader {
         active: icon.tipReady && icon.wantsTip
-        sourceComponent: OziroTooltip { prefs: icon.prefs; targetItem: icon; hostWindow: icon.QsWindow.window; label: icon.title; above: !icon.inverted; hostEdgeMargin: 8 }
+        sourceComponent: OziroTooltip {
+            prefs: icon.prefs; targetItem: icon; hostWindow: icon.QsWindow.window
+            label: icon.title; above: !icon.inverted; hostEdgeMargin: 8
+            side: icon.vertical ? (icon.inverted ? "left" : "right") : ""
+        }
     }
     Rectangle {
         anchors.fill: parent; radius: 10
@@ -46,9 +52,9 @@ FocusScope {
     Item {
         id: artwork
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.horizontalCenterOffset: icon.dragOffset
+        anchors.horizontalCenterOffset: icon.vertical ? icon.lift : icon.dragOffset
         anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: (icon.inverted ? 1 : -1) * (2 + icon.waveFactor * 10)
+        anchors.verticalCenterOffset: icon.vertical ? icon.dragOffset : icon.lift
         width: Math.round(icon.width*0.80); height: width
         Image {
             id: primary
@@ -70,17 +76,24 @@ FocusScope {
         }
         scale: 1 + icon.waveFactor*0.38
         Behavior on scale { enabled: icon.animated; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-        Behavior on anchors.verticalCenterOffset { enabled: icon.animated; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+        Behavior on anchors.verticalCenterOffset { enabled: icon.animated && !icon.vertical; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+        Behavior on anchors.horizontalCenterOffset { enabled: icon.animated && icon.vertical; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
     }
     Rectangle {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: icon.inverted ? undefined : parent.bottom
-        anchors.top: icon.inverted ? parent.top : undefined
+        anchors.horizontalCenter: icon.vertical ? undefined : parent.horizontalCenter
+        anchors.verticalCenter: icon.vertical ? parent.verticalCenter : undefined
+        anchors.left: icon.vertical && icon.inverted ? parent.left : undefined
+        anchors.right: icon.vertical && !icon.inverted ? parent.right : undefined
+        anchors.bottom: !icon.vertical && !icon.inverted ? parent.bottom : undefined
+        anchors.top: !icon.vertical && icon.inverted ? parent.top : undefined
         anchors.margins: 1
         visible: icon.running
-        width: icon.selected ? 10 : 4; height: 4; radius: 2
+        width: !icon.vertical && icon.selected ? 10 : 4
+        height: icon.vertical && icon.selected ? 10 : 4
+        radius: 2
         color: icon.selected ? icon.prefs.foreground : icon.prefs.muted
         Behavior on width { enabled: icon.animated; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+        Behavior on height { enabled: icon.animated; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
     }
     HoverHandler {
         id: hover

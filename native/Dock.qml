@@ -16,15 +16,21 @@ PanelWindow {
     function pinnedEntry(id, catalog) {
         return catalog.find(e => e.id === id) || null;
     }
-    readonly property bool topDock: prefs.layoutMode === "bottom"
+    readonly property string edge: prefs.dockEdge === "auto" ? (prefs.layoutMode === "bottom" ? "top" : "bottom") : prefs.dockEdge
+    readonly property bool vertical: edge === "left" || edge === "right"
+    readonly property bool leadingEdge: edge === "top" || edge === "left"
     readonly property bool motionEnabled: prefs.dockMagnification && !prefs.eco
     readonly property real pitch: prefs.dockIconSize + 8
-    readonly property int shelfHeight: prefs.dockIconSize + 16
+    readonly property int shelfThickness: prefs.dockIconSize + 16
     readonly property int headroom: motionEnabled ? 44 : 28
     property bool pinDragging: false
     readonly property bool waveActive: motionEnabled && pointer.hovered && !viewport.dragging && !pinDragging
-    readonly property real pointerX: pointer.point.position.x + viewport.contentX - items.x
-    function wave(center) { return Motion.factor(center-pointerX,pitch,waveActive); }
+    readonly property real pointerOffset: vertical ? pointer.point.position.y + viewport.contentY - items.y
+        : pointer.point.position.x + viewport.contentX - items.x
+    function wave(item) {
+        const center = vertical ? item.y + item.height / 2 : item.x + item.width / 2;
+        return Motion.factor(center-pointerOffset,pitch,waveActive);
+    }
     // Windows are scoped to this output, except pinned apps which are shared.
     readonly property var localWindows: niriBackend.enabled && niriBackend.ready && screen
         ? niriBackend.windows.filter(w => niriBackend.workspaces.some(ws => ws.id === w.workspace_id && ws.output === screen.name))
@@ -43,36 +49,42 @@ PanelWindow {
     function windowById(id) {
         return localWindows.find(w => String(w.id) === id) || null;
     }
-    anchors { top: dock.topDock; bottom: !dock.topDock }
-    margins { top: 8; bottom: 8 }
-    implicitWidth: Math.min(screen ? Math.max(80,screen.width-32) : 640, items.implicitWidth + 24)
-    implicitHeight: dock.shelfHeight + dock.headroom
-    exclusiveZone: dock.shelfHeight
+    anchors { top: dock.edge === "top"; bottom: dock.edge === "bottom"; left: dock.edge === "left"; right: dock.edge === "right" }
+    margins { top: 8; bottom: 8; left: 8; right: 8 }
+    implicitWidth: vertical ? shelfThickness + headroom
+        : Math.min(screen ? Math.max(80, screen.width - 32) : 640, items.implicitWidth + 24)
+    implicitHeight: vertical ? Math.min(screen ? Math.max(80, screen.height - prefs.popupMargin - 32) : 640, items.implicitHeight + 24)
+        : shelfThickness + headroom
+    exclusiveZone: shelfThickness
     WlrLayershell.namespace: "oziro-dock"
     mask: Region { item: shelf }
     color: "transparent"
     Rectangle {
         id: shelf
-        anchors.left: parent.left; anchors.right: parent.right
-        anchors.top: dock.topDock ? parent.top : undefined
-        anchors.bottom: dock.topDock ? undefined : parent.bottom
-        height: dock.shelfHeight
+        x: dock.edge === "right" ? parent.width - width : 0
+        y: dock.edge === "bottom" ? parent.height - height : 0
+        width: dock.vertical ? dock.shelfThickness : parent.width
+        height: dock.vertical ? parent.height : dock.shelfThickness
         radius: dock.prefs.theme === "minimal" ? 9 : 20
         color: Qt.rgba(dock.prefs.popupColor.r,dock.prefs.popupColor.g,dock.prefs.popupColor.b,dock.prefs.eco ? 1 : 0.82)
         border.color: dock.prefs.outline
         Rectangle {
-            anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
-            anchors.leftMargin: 20; anchors.rightMargin: 20; anchors.topMargin: 1
-            height: 1; color: Qt.rgba(dock.prefs.foreground.r,dock.prefs.foreground.g,dock.prefs.foreground.b,0.13)
+            x: dock.vertical ? 1 : 20; y: dock.vertical ? 20 : 1
+            width: dock.vertical ? 1 : Math.max(0, parent.width - 40)
+            height: dock.vertical ? Math.max(0, parent.height - 40) : 1
+            color: Qt.rgba(dock.prefs.foreground.r,dock.prefs.foreground.g,dock.prefs.foreground.b,0.13)
         }
     }
     Flickable {
         id: viewport
-        anchors.fill: parent; anchors.leftMargin: 12; anchors.rightMargin: 12
-        contentWidth: items.implicitWidth; contentHeight: height
-        flickableDirection: Flickable.HorizontalFlick
+        anchors.fill: parent
+        anchors.leftMargin: dock.vertical ? 0 : 12; anchors.rightMargin: anchors.leftMargin
+        anchors.topMargin: dock.vertical ? 12 : 0; anchors.bottomMargin: anchors.topMargin
+        contentWidth: dock.vertical ? width : items.implicitWidth
+        contentHeight: dock.vertical ? items.implicitHeight : height
+        flickableDirection: dock.vertical ? Flickable.VerticalFlick : Flickable.HorizontalFlick
         boundsBehavior: Flickable.StopAtBounds
-        interactive: contentWidth > width
+        interactive: dock.vertical ? contentHeight > height : contentWidth > width
         clip: true
         HoverHandler {
             id: pointer
@@ -84,14 +96,15 @@ PanelWindow {
         function scrollBy(delta) {
             if (delta === 0) return;
             cancelFlick();
-            contentX = Motion.scrollOffset(contentX, delta, contentWidth, width);
+            if (dock.vertical) contentY = Motion.scrollOffset(contentY, delta, contentHeight, height);
+            else contentX = Motion.scrollOffset(contentX, delta, contentWidth, width);
         }
         WheelHandler {
             parent: viewport
             target: null
             orientation: Qt.Horizontal
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            enabled: viewport.interactive
+            enabled: viewport.interactive && !dock.vertical
             onWheel: event => {
                 viewport.scrollBy(event.pixelDelta.x !== 0 ? event.pixelDelta.x : event.angleDelta.x / 120 * dock.pitch);
                 event.accepted = true;
@@ -105,36 +118,41 @@ PanelWindow {
             enabled: viewport.interactive
             onWheel: event => {
                 // A diagonal event is handled by the horizontal handler only.
-                if (event.pixelDelta.x !== 0 || event.angleDelta.x !== 0) { event.accepted = false; return; }
+                if (!dock.vertical && (event.pixelDelta.x !== 0 || event.angleDelta.x !== 0)) { event.accepted = false; return; }
                 viewport.scrollBy(event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 120 * dock.pitch);
                 event.accepted = true;
             }
         }
-        Row {
+        Grid {
             id: items
-            y: dock.topDock ? 8 : dock.headroom+8
-            height: dock.prefs.dockIconSize
+            x: dock.vertical ? (dock.leadingEdge ? 8 : dock.headroom + 8) : 0
+            y: dock.vertical ? 0 : (dock.leadingEdge ? 8 : dock.headroom + 8)
+            columns: dock.vertical ? 1 : children.length
+            horizontalItemAlignment: Grid.AlignHCenter
+            verticalItemAlignment: Grid.AlignVCenter
             spacing: 8
             DockIcon {
+                id: applicationsIcon
                 prefs: dock.prefs; title: "Applications"; iconName: ""
                 customSource: Qt.resolvedUrl("dock-apps.svg")
-                waveFactor: dock.wave(x+width/2); inverted: dock.topDock
+                waveFactor: dock.wave(applicationsIcon); vertical: dock.vertical; inverted: dock.leadingEdge
                 onActivated: dock.openLauncher()
             }
             DockIcon {
+                id: settingsIcon
                 prefs: dock.prefs; title: "System Settings"; iconName: ""
                 customSource: Qt.resolvedUrl("dock-settings.svg")
-                waveFactor: dock.wave(x+width/2); inverted: dock.topDock
+                waveFactor: dock.wave(settingsIcon); vertical: dock.vertical; inverted: dock.leadingEdge
                 onActivated: dock.openSettings()
             }
-            Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 26; color: dock.prefs.outline; visible: dock.pinned.length+dock.running.length>0 }
+            Rectangle { width: dock.vertical ? 26 : 1; height: dock.vertical ? 1 : 26; color: dock.prefs.outline; visible: dock.pinned.length+dock.running.length>0 }
                 Repeater {
                     model: dock.pinned
                     delegate: DockIcon {
                         id: pinnedIcon
                         required property string modelData
                         prefs: dock.prefs
-                        waveFactor: dock.wave(x+width/2); inverted: dock.topDock
+                        waveFactor: dock.wave(pinnedIcon); vertical: dock.vertical; inverted: dock.leadingEdge
                         reordering: pinDrag.active
                         readonly property var entry: dock.pinnedEntry(modelData, dock.appCatalog)
                         readonly property var matches: dock.localWindows.filter(w => {
@@ -152,8 +170,9 @@ PanelWindow {
                             acceptedButtons: Qt.LeftButton
                             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                             cursorShape: Qt.ClosedHandCursor
-                            yAxis.enabled: false
-                            onActiveTranslationChanged: { if (active) pinnedIcon.dragOffset = activeTranslation.x; }
+                            xAxis.enabled: !dock.vertical
+                            yAxis.enabled: dock.vertical
+                            onActiveTranslationChanged: { if (active) pinnedIcon.dragOffset = dock.vertical ? activeTranslation.y : activeTranslation.x; }
                             onGrabChanged: transition => {
                                 if (transition === PointerDevice.GrabExclusive) {
                                     dock.pinDragging = true;
@@ -179,15 +198,15 @@ PanelWindow {
                 }
                 Rectangle {
                     visible: dock.running.length > 0 && dock.pinned.length > 0
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 1; height: 30; color: dock.prefs.outline
+                    width: dock.vertical ? 30 : 1; height: dock.vertical ? 1 : 30; color: dock.prefs.outline
                 }
                 Repeater {
                     model: dock.runningIds
                     delegate: DockIcon {
+                        id: runningIcon
                         required property string modelData
                         prefs: dock.prefs
-                        waveFactor: dock.wave(x+width/2); inverted: dock.topDock
+                        waveFactor: dock.wave(runningIcon); vertical: dock.vertical; inverted: dock.leadingEdge
                         readonly property var windowData: dock.windowById(modelData)
                         readonly property var entry: windowData ? dock.entryFor(windowData, dock.appCatalog) : null
                         title: windowData ? windowData.title || windowData.app_id || "Window" : "Window"
