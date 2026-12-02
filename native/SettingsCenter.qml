@@ -29,6 +29,7 @@ FloatingWindow {
     signal openWelcome()
     signal openClipboard()
     signal openApplications()
+    signal openDisplayControls()
     property string fileMessage: ""
     signal captureArea()
     property string section: "Appearance"
@@ -189,7 +190,7 @@ FloatingWindow {
                             }
                         }
                         MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: win.local("Backlight in Control Center", "روشنایی در مرکز کنترل"); trailing: "›"; onActivated: win.openControls() }
-                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: win.local("Mode, refresh rate and arrangement are managed through Niri configuration.", "حالت تصویر، نرخ نوسازی و چیدمان در پیکربندی Niri مدیریت می‌شوند."); color: win.prefs.muted }
+                        MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: win.local("Display modes and arrangement", "حالت و چیدمان نمایشگرها"); trailing: "›"; enabled: win.prefs.compositorReady; onActivated: win.openDisplayControls() }
                     }
                     ColumnLayout {
                         visible: win.section === "Keyboard"; Layout.fillWidth: true; spacing: 12
