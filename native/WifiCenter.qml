@@ -78,6 +78,7 @@ ShellPopup {
     Component.onCompleted: Qt.callLater(() => win.request("list",null,"",false,false))
 
     Rectangle {
+        palette: OziroPalette { prefs: win.prefs }
         focus: true
         Keys.onEscapePressed: {
             if (win.dismissBlocked) return;

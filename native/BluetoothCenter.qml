@@ -106,6 +106,7 @@ ShellPopup {
         if (canChange && pendingAction==="pair" && pendingDevice && pendingDevice.pairing) pendingDevice.cancelPair();
     }
     Rectangle {
+        palette: OziroPalette { prefs: win.prefs }
         x: win.bodyX; y: win.bodyY; width: win.bodyWidth; height: win.bodyHeight
         radius: 18; color: win.prefs.popupColor; border.color: win.prefs.outline
         focus: true

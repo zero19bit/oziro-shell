@@ -83,6 +83,7 @@ FloatingWindow {
     Component.onCompleted: Qt.callLater(load)
 
     Rectangle {
+        palette: OziroPalette { prefs: win.prefs }
         anchors.fill: parent
         color: win.prefs.popupColor
         radius: 16

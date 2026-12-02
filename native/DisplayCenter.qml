@@ -65,6 +65,7 @@ ShellPopup {
     Component.onCompleted: run("list")
 
     Rectangle {
+        palette: OziroPalette { prefs: win.prefs }
         x: win.bodyX; y: win.bodyY; width: win.bodyWidth; height: win.bodyHeight
         color: win.prefs.popupColor; border.color: win.prefs.outline; radius: 16
         focus: true

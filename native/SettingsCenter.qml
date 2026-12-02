@@ -43,6 +43,7 @@ FloatingWindow {
     color: win.prefs.popupColor
     onVisibleChanged: { if (!visible) Qt.callLater(win.dismiss); }
     RowLayout {
+        palette: OziroPalette { prefs: win.prefs }
         anchors.fill: parent; spacing: 0
         LayoutMirroring.enabled: win.persian
         LayoutMirroring.childrenInherit: true

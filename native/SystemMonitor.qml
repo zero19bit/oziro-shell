@@ -113,6 +113,7 @@ FloatingWindow {
     Component.onCompleted: read(true)
 
     ColumnLayout {
+        palette: OziroPalette { prefs: win.prefs }
         anchors.fill: parent; anchors.margins: 18; spacing: 12
         RowLayout {
             Text { Layout.fillWidth: true; text: win.title; color: win.prefs.foreground; font.pixelSize: 23; font.weight: Font.DemiBold }

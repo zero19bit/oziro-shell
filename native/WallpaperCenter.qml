@@ -11,6 +11,7 @@ ShellPopup {
     menuWidth: Math.min(510, screen ? Math.max(1,screen.width-24) : 510)
     menuHeight: Math.min(650, screen ? Math.max(1,screen.height-win.prefs.popupMargin-36) : 650)
     Rectangle {
+        palette: OziroPalette { prefs: win.prefs }
         focus: true
         Keys.onEscapePressed: { if (!win.dismissBlocked) win.dismiss(); }
         x: win.bodyX; y: win.bodyY; width: win.bodyWidth; height: win.bodyHeight; radius: 20; color: win.prefs.popupColor; border.color: win.prefs.outline

@@ -189,6 +189,7 @@ FloatingWindow {
     Timer { interval: 3000; repeat: true; running: win.visible; onTriggered: win.refresh() }
     Component.onCompleted: Qt.callLater(()=>{win.refresh();win.refreshAsus();})
     Rectangle {
+        palette: OziroPalette { prefs: win.prefs }
         anchors.fill: parent
         color: win.prefs.popupColor
         Keys.onEscapePressed: { if (!asusAction.running) win.dismiss(); }

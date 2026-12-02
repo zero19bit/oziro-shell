@@ -20,6 +20,7 @@ ShellPopup {
     }
 
     Rectangle {
+        palette: OziroPalette { prefs: win.prefs }
         x: win.bodyX; y: win.bodyY; width: win.bodyWidth; height: win.bodyHeight
         radius: 16; color: win.prefs.popupColor; border.color: win.prefs.outline
         focus: true
