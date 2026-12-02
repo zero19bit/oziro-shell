@@ -41,6 +41,8 @@ Scope {
     property bool clock24Hour: true
     property bool quietNotifications: false
     property string interfaceLanguage: "system"
+    property bool completedWelcome: false
+    property bool freshInstall: false
     property bool resettingAppearance: false
     function resetAppearance() {
         resettingAppearance = true;
@@ -105,6 +107,7 @@ Scope {
                 if (typeof data.clock24Hour === "boolean") clock24Hour = data.clock24Hour;
                 if (typeof data.quietNotifications === "boolean") quietNotifications = data.quietNotifications;
                 if (["system", "en", "fa"].includes(data.interfaceLanguage)) interfaceLanguage = data.interfaceLanguage;
+                if (typeof data.completedWelcome === "boolean") completedWelcome = data.completedWelcome;
                 if (["adaptive","balanced","eco"].includes(data.energyMode)) energyMode = data.energyMode;
                 if (typeof data.suspendDockOnBattery === "boolean") suspendDockOnBattery = data.suspendDockOnBattery;
                 widgetExtensions = Registry.normalizeExtensions(data.widgetExtensions);
@@ -116,7 +119,10 @@ Scope {
                 status = "Invalid settings: read-only session";
                 console.warn("Oziro preferences:", error);
             }
-        } else if (writable) status = "Default settings";
+        } else if (writable) {
+            freshInstall = true;
+            status = "Default settings";
+        }
         initialized = true;
     }
     function save() {
@@ -128,7 +134,7 @@ Scope {
             dockEnabled: dockEnabled, dockMagnification: dockMagnification, pinnedApps: pinnedApps,
             customAccent: customAccent, panelHeight: panelHeight,
             dockIconSize: dockIconSize, clock24Hour: clock24Hour, quietNotifications: quietNotifications,
-            interfaceLanguage: interfaceLanguage,
+            interfaceLanguage: interfaceLanguage, completedWelcome: completedWelcome,
             widgetExtensions: widgetExtensions, enabledWidgets: enabledWidgets,
             wallpaper: wallpaper
         }, null, 2) + "\n");
@@ -148,6 +154,7 @@ Scope {
     onClock24HourChanged: save()
     onQuietNotificationsChanged: save()
     onInterfaceLanguageChanged: save()
+    onCompletedWelcomeChanged: save()
     FileView {
         id: file
         path: Quickshell.env("OZIRO_NESTED_PREVIEW") === "1" ? "" : prefs.settingsPath

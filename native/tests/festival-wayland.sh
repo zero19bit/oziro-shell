@@ -139,7 +139,7 @@ if [[ "${1:-}" == --inside ]]; then
     terminal_closed() { ! terminal_opened; }
     eventually terminal_closed || fail 'close demo terminal'
 
-    for surface in calendar controls wifi bluetooth audio settings appearance widgets monitor screenshots tray shortcuts energy; do
+    for surface in calendar controls wifi bluetooth audio settings appearance widgets monitor screenshots welcome tray shortcuts energy; do
         menu "$surface"
         case "$surface" in monitor) sleep 3.4;; *) sleep 0.45;; esac
         screenshot "$surface"

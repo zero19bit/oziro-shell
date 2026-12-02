@@ -210,6 +210,7 @@ ShellRoot {
         || (Quickshell.env("OZIRO_NOTIFICATIONS") === "1" && Quickshell.env("OZIRO_PRIVATE_BUS") === "1"))
     property alias quietNotifications: settings.quietNotifications
     property alias interfaceLanguage: settings.interfaceLanguage
+    property alias completedWelcome: settings.completedWelcome
     readonly property bool persianInterface: interfaceLanguage === "fa"
         || (interfaceLanguage === "system" && Qt.locale().name.toLowerCase().startsWith("fa"))
     property int openMenuCount: 0
@@ -245,12 +246,21 @@ ShellRoot {
         launcher: "Launcher.qml", lock: "LockCenter.qml", monitor: "SystemMonitor.qml", notifications: "NotificationCenter.qml",
         power: "PowerCenter.qml", screenshots: "ScreenshotCenter.qml", settings: "SettingsCenter.qml", shortcuts: "ShortcutCenter.qml",
         tray: "TrayCenter.qml", wallpaper: "WallpaperCenter.qml", widgets: "WidgetCenter.qml", wifi: "WifiCenter.qml",
-        workspaces: "WorkspacesCenter.qml"
+        workspaces: "WorkspacesCenter.qml", welcome: "WelcomeCenter.qml"
     })
     function focusedOutput() {
         const scopes = outputs.instances;
         const workspace = niri.workspaces.find(w => w.is_focused);
         return (workspace && scopes.find(output => output.modelData.name === workspace.output)) || scopes[0] || null;
+    }
+    Timer {
+        interval: 800
+        running: shell.loginSession && !shell.nestedPreview && !shell.panelOnly
+            && settings.freshInstall && !settings.completedWelcome && niri.ready
+        onTriggered: {
+            const output = shell.focusedOutput();
+            if (output && !output.popup) output.toggle("welcome");
+        }
     }
     Variants {
         id: outputs
@@ -357,6 +367,8 @@ ShellRoot {
                 function onOpenLauncher() { output.navigate("launcher"); }
                 function onOpenSettings() { output.navigate("settings"); }
                 function onOpenDisplay() { output.navigate("settings", "Display"); }
+                function onOpenPrivacy() { output.navigate("settings", "Privacy"); }
+                function onOpenWelcome() { output.navigate("welcome"); }
                 function onReloadShell() {
                     const epoch = output.popupEpoch;
                     Qt.callLater(() => { if (output.popupEpoch === epoch) Quickshell.reload(false); });

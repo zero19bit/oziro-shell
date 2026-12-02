@@ -26,6 +26,7 @@ FloatingWindow {
     signal openMonitor()
     signal openWorkspaces()
     signal openScreenshots()
+    signal openWelcome()
     signal captureArea()
     property string section: "Appearance"
     readonly property bool persian: prefs.persianInterface
@@ -95,6 +96,7 @@ FloatingWindow {
                     ColumnLayout {
                         visible: win.section === "Overview"; Layout.fillWidth: true; spacing: 9
                         Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: win.local("Make this desktop yours", "میزکار را برای خودتان تنظیم کنید"); color: win.prefs.foreground; font.pixelSize: 24 }
+                        MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: win.local("Welcome guide", "راهنمای شروع"); trailing: "›"; onActivated: win.openWelcome() }
                         MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: win.local("Appearance and wallpaper", "ظاهر و پس‌زمینه"); trailing: "›"; onActivated: win.section = "Appearance" }
                         MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: win.local("Control Center", "مرکز کنترل"); trailing: "›"; onActivated: win.openControls() }
                         MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: win.local("Keyboard shortcuts", "میان‌برهای صفحه‌کلید"); trailing: "›"; onActivated: win.section = "Keyboard" }
