@@ -2,8 +2,11 @@ name: Festival Wayland checks
 
 on:
   push:
-    branches: [festival-showcase]
-    paths: ['native/**', '.github/workflows/festival-wayland.yml']
+    branches: [festival-showcase, festival-full]
+    paths: ['native/**', 'packaging/**', '.github/workflows/festival-wayland.yml']
+  pull_request:
+    branches: [festival-full]
+    paths: ['native/**', 'packaging/**', '.github/workflows/festival-wayland.yml']
 
 permissions:
   contents: read
