@@ -57,6 +57,23 @@ test('window focus updates preserve the floating state', () => {
     assert.notEqual(model.snapshot(old, [old[0], {...old[1], is_floating: true}]), old);
 });
 
+test('monitor computes rates only from matching, monotonic counters', () => {
+    const monitor = loadModel('MonitorModel.js');
+    const previous = {time: 10, network: {eth0: [10, 12], eth1: [200, 200], gone: [5, 5]}};
+    const current = {time: 12, network: {eth0: [14, 18], eth1: [0, 0], new: [200, 400]}};
+    assert.deepEqual(Array.from(monitor.rates(previous, current, 'network')), [2, 3]);
+    assert.equal(monitor.rates(null, current, 'network'), null);
+    assert.equal(monitor.rates(current, previous, 'network'), null);
+});
+
+test('monitor does not attribute CPU ticks to a reused process ID', () => {
+    const monitor = loadModel('MonitorModel.js');
+    const previous = [{pid: 12, start: 5, ticks: 2}, {pid: 13, start: 8, ticks: 10}];
+    const current = [{pid: 12, start: 7, ticks: 55}, {pid: 13, start: 8, ticks: 60}];
+    assert.equal(monitor.processes(current, previous, 2, 100)[0].cpu, -1);
+    assert.equal(monitor.processes(current, previous, 2, 100)[1].cpu, 25);
+});
+
 for (const filename of ['DockMotion.js', 'EnergyPolicy.js', 'ThemeIdentity.js', 'WallpaperPolicy.js', 'WidgetRegistry.js', 'WindowModel.js']) {
     test(`${filename} self-test`, () => {
         const report = loadModel(filename).selfTest();

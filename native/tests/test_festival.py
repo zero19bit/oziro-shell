@@ -57,6 +57,26 @@ class MonitorTests(unittest.TestCase):
             gpu.assert_not_called()
             self.assertEqual(set(monitor.snapshot(True)), {"cpu", "memory", "storage", "gpus"})
 
+    def test_activity_uses_interface_and_whole_disk_bytes(self):
+        interface = "Inter-| Receive | Transmit\n face | bytes | bytes\n"
+        interface += " lo: " + "1 " * 16 + "\n"
+        interface += " wlan0: 123 0 0 0 0 0 0 0 456 0 0 0 0 0 0 0\n"
+        self.assertEqual(monitor.network_counters(interface), {"wlan0": [123, 456]})
+        with tempfile.TemporaryDirectory() as directory:
+            block = Path(directory)
+            (block / "8:0").mkdir()
+            (block / "8:1").mkdir()
+            (block / "8:1" / "partition").touch()
+            lines = "8 0 sda 1 0 123 0 1 0 456 0 0 0 0\n8 1 sda1 1 0 789 0 1 0 900 0 0 0 0\n"
+            self.assertEqual(monitor.disk_counters(lines, block), {"8:0:sda": [123 * 512, 456 * 512]})
+
+    def test_process_stat_handles_spaces_and_closing_parentheses(self):
+        fields = ["S"] + ["0"] * 21
+        fields[11], fields[12], fields[19], fields[21] = "3", "7", "99", "2"
+        state = monitor.process_stat("73 (Qt helper) job) " + " ".join(fields), 4096)
+        self.assertEqual(state, {"pid": 73, "name": "Qt helper) job", "ticks": 10, "start": 99, "rss": 8192})
+        self.assertIsNone(monitor.process_stat("73 (vanished)", 4096))
+
 
 class AsusRecoveryTests(unittest.TestCase):
     def test_conflicting_operations_are_refused_and_lock_released(self):
