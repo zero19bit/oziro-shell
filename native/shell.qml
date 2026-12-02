@@ -248,7 +248,7 @@ ShellRoot {
     SystemClock { id: clock; precision: SystemClock.Minutes }
     PwObjectTracker { objects: Pipewire.defaultAudioSink ? [Pipewire.defaultAudioSink] : [] }
     readonly property var menus: ({
-        appearance: "ThemeStudio.qml", audio: "AudioCenter.qml", bluetooth: "BluetoothCenter.qml", calendar: "CalendarCenter.qml",
+        appearance: "ThemeStudio.qml", applications: "ApplicationsCenter.qml", audio: "AudioCenter.qml", bluetooth: "BluetoothCenter.qml", calendar: "CalendarCenter.qml",
         clipboard: "ClipboardCenter.qml", controls: "ControlCenter.qml", desktop: "DesktopMenu.qml", energy: "EnergyCenter.qml",
         launcher: "Launcher.qml", lock: "LockCenter.qml", monitor: "SystemMonitor.qml", notifications: "NotificationCenter.qml",
         power: "PowerCenter.qml", screenshots: "ScreenshotCenter.qml", settings: "SettingsCenter.qml", shortcuts: "ShortcutCenter.qml",
@@ -280,7 +280,9 @@ ShellRoot {
             property bool transientOpen: popup !== "" && !isWindow(popup)
             onTransientOpenChanged: shell.openMenuCount = Math.max(0,shell.openMenuCount+(transientOpen ? 1 : -1))
             Component.onDestruction: { if (transientOpen) shell.openMenuCount = Math.max(0,shell.openMenuCount-1); if (shell.activeMenuOutput === output) shell.activeMenuOutput = null; }
-            function isWindow(name) { return name === "settings" || name === "shortcuts" || name === "monitor" || name === "screenshots"; }
+            function isWindow(name) {
+                return ["settings", "shortcuts", "monitor", "screenshots", "applications"].includes(name);
+            }
             function toggle(name, position, section) {
                 if (shell.panelOnly || (popupLoader.item && popupLoader.item.dismissBlocked === true)) return;
                 if (popup === name) { closePopup(); return; }
@@ -376,6 +378,7 @@ ShellRoot {
                 function onOpenDisplay() { output.navigate("settings", "Display"); }
                 function onOpenPrivacy() { output.navigate("settings", "Privacy"); }
                 function onOpenClipboard() { output.navigate("clipboard"); }
+                function onOpenApplications() { output.navigate("applications"); }
                 function onOpenWelcome() { output.navigate("welcome"); }
                 function onReloadShell() {
                     const epoch = output.popupEpoch;

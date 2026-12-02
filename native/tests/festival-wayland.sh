@@ -139,7 +139,7 @@ if [[ "${1:-}" == --inside ]]; then
     terminal_closed() { ! terminal_opened; }
     eventually terminal_closed || fail 'close demo terminal'
 
-    for surface in calendar controls wifi bluetooth audio settings appearance widgets monitor screenshots welcome clipboard tray shortcuts energy; do
+    for surface in calendar controls wifi bluetooth audio settings appearance widgets monitor screenshots welcome clipboard applications tray shortcuts energy; do
         menu "$surface"
         case "$surface" in monitor) sleep 3.4;; *) sleep 0.45;; esac
         screenshot "$surface"
@@ -160,6 +160,9 @@ if [[ "${1:-}" == --inside ]]; then
         esac
     done
     ipc oziroMenu dismiss
+    python -I "$native/package-browser.py" installed niri \
+        | jq -e 'any(.rows[]; .name == "niri" and .installed) and .canTransact == false' >/dev/null
+    echo 'PASS: Arch package reads and nested transaction denial'
 
     # Opt in at the helper boundary using known fixture text on the isolated clipboard.
     clip_log="$XDG_RUNTIME_DIR/clipboard-fixture.jsonl"

@@ -28,6 +28,8 @@ FloatingWindow {
     signal openScreenshots()
     signal openWelcome()
     signal openClipboard()
+    signal openApplications()
+    property string fileMessage: ""
     signal captureArea()
     property string section: "Appearance"
     readonly property bool persian: prefs.persianInterface
@@ -217,6 +219,17 @@ FloatingWindow {
                     ColumnLayout {
                         visible: ["Applications", "Widgets"].includes(win.section); Layout.fillWidth: true; spacing: 8
                         MenuRow { visible: win.section === "Applications"; Layout.fillWidth: true; prefs: win.prefs; label: win.local("Application launcher and favorites", "اجراکنندهٔ برنامه‌ها و علاقه‌مندی‌ها"); trailing: "›"; onActivated: win.openLauncher() }
+                        MenuRow { visible: win.section === "Applications"; Layout.fillWidth: true; prefs: win.prefs; label: win.local("Software and Updates", "نرم‌افزار و به‌روزرسانی‌ها"); trailing: "›"; onActivated: win.openApplications() }
+                        MenuRow {
+                            visible: win.section === "Applications"
+                            Layout.fillWidth: true; prefs: win.prefs; label: win.local("Open home folder", "باز کردن پوشهٔ خانه"); trailing: "›"
+                            onActivated: {
+                                const home = Quickshell.env("HOME");
+                                const opened = home && Qt.openUrlExternally("file://" + home.split("/").map(encodeURIComponent).join("/"));
+                                win.fileMessage = opened ? "" : win.local("No file manager is available", "مدیر پرونده در دسترس نیست");
+                            }
+                        }
+                        Text { Layout.fillWidth: true; visible: win.section === "Applications" && text.length > 0; text: win.fileMessage; wrapMode: Text.WordWrap; color: win.prefs.warning }
                         MenuRow { visible: win.section === "Widgets"; Layout.fillWidth: true; prefs: win.prefs; label: win.local("Manage widgets", "مدیریت ابزارک‌ها"); trailing: "›"; onActivated: win.openWidgets() }
                     }
                     ColumnLayout {
@@ -263,7 +276,7 @@ FloatingWindow {
                     ColumnLayout {
                         visible: win.section === "Updates"; Layout.fillWidth: true; spacing: 10
                         Text { Layout.fillWidth: true; text: win.local("Installed revision", "نسخهٔ نصب‌شده") + " · " + win.prefs.revision; color: win.prefs.foreground }
-                        Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: win.local("Use your installation method to update Oziro. This panel only reports the running revision.", "برای به‌روزرسانی اوزیرو از روش نصب خود استفاده کنید. این بخش نسخهٔ در حال اجرا را نشان می‌دهد."); color: win.prefs.muted }
+                        MenuRow { Layout.fillWidth: true; prefs: win.prefs; label: win.local("Inspect available package updates", "بررسی به‌روزرسانی بسته‌ها"); trailing: "›"; onActivated: win.openApplications() }
                     }
                     ColumnLayout {
                         visible: win.section === "Developer Settings"; Layout.fillWidth: true; spacing: 10
