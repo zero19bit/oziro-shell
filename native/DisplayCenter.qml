@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -76,9 +75,9 @@ ShellPopup {
                 Chip { prefs: win.prefs; label: qsTr("Refresh"); enabled: !worker.running; onActivated: win.run("list") }
                 Chip { prefs: win.prefs; label: qsTr("Close"); onActivated: win.dismiss() }
             }
-            ComboBox {
+            OziroSelect {
                 id: output
-                palette: OziroPalette { prefs: win.prefs }
+                prefs: win.prefs
                 Accessible.name: qsTr("Display")
                 Layout.fillWidth: true; model: win.outputs; textRole: "name"
                 enabled: !win.token
@@ -101,9 +100,9 @@ ShellPopup {
                 Layout.fillWidth: true; columns: 3; columnSpacing: 8; rowSpacing: 5
                 enabled: win.canChange && !win.token && !worker.running
                 Text { text: qsTr("Mode"); color: win.prefs.muted }
-                ComboBox {
+                OziroSelect {
                     id: modes
-                    palette: OziroPalette { prefs: win.prefs }
+                    prefs: win.prefs
                     Accessible.name: qsTr("Resolution and refresh rate")
                     Layout.fillWidth: true
                     model: win.current ? win.current.modes : []
@@ -111,9 +110,9 @@ ShellPopup {
                 }
                 Chip { prefs: win.prefs; label: qsTr("Try"); enabled: !!(win.current && win.current.standardMode) && modes.currentIndex >= 0; onActivated: win.apply("mode", modes.currentText) }
                 Text { text: qsTr("Scale"); color: win.prefs.muted }
-                ComboBox {
+                OziroSelect {
                     id: scale
-                    palette: OziroPalette { prefs: win.prefs }
+                    prefs: win.prefs
                     Accessible.name: qsTr("Scale")
                     Layout.fillWidth: true
                     model: ["1", "1.25", "1.5", "1.75", "2", "2.5", "3"]
@@ -121,9 +120,9 @@ ShellPopup {
                 }
                 Chip { prefs: win.prefs; label: qsTr("Try"); enabled: scale.currentIndex >= 0; onActivated: win.apply("scale", scale.currentText) }
                 Text { text: qsTr("Rotation"); color: win.prefs.muted }
-                ComboBox {
+                OziroSelect {
                     id: rotation
-                    palette: OziroPalette { prefs: win.prefs }
+                    prefs: win.prefs
                     Accessible.name: qsTr("Rotation")
                     Layout.fillWidth: true
                     model: [
@@ -141,16 +140,16 @@ ShellPopup {
                 Text { text: qsTr("Position"); color: win.prefs.muted }
                 RowLayout {
                     Layout.fillWidth: true
-                    TextField {
+                    OziroTextField {
                         id: posX
-                        palette: OziroPalette { prefs: win.prefs }
+                        prefs: win.prefs
                         Layout.fillWidth: true; Accessible.name: qsTr("Logical X")
                         text: win.current ? win.current.logical.x.toString() : ""
                         validator: IntValidator { bottom: -32768; top: 32768 }
                     }
-                    TextField {
+                    OziroTextField {
                         id: posY
-                        palette: OziroPalette { prefs: win.prefs }
+                        prefs: win.prefs
                         Layout.fillWidth: true; Accessible.name: qsTr("Logical Y")
                         text: win.current ? win.current.logical.y.toString() : ""
                         validator: IntValidator { bottom: -32768; top: 32768 }

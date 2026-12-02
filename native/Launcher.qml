@@ -78,18 +78,13 @@ ShellPopup {
                         onActivated: win.selectView(modelData)
                     }
                 }
-                ComboBox {
+                OziroSelect {
                     id: categoryPicker
+                    prefs: win.prefs
                     visible: win.view === "All" && win.categories.length > 1
                     width: 154; height: 34
                     Accessible.name: "Application category"
                     model: win.categories.map(category => category.label)
-                    palette.button: win.prefs.cardColor
-                    palette.buttonText: win.prefs.foreground
-                    palette.text: win.prefs.foreground
-                    palette.base: win.prefs.popupColor
-                    palette.highlight: win.prefs.accent
-                    palette.highlightedText: win.prefs.selectedText
                     onActivated: { results.currentIndex = 0; search.forceActiveFocus(); }
                 }
             }

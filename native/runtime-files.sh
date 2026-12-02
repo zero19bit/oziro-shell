@@ -18,7 +18,7 @@ oziro_runtime_files=(
     AudioCenter.qml session-supervisor.sh ScreenshotCenter.qml screenshot-capture.py
     WelcomeCenter.qml ClipboardCenter.qml ClipboardBackend.qml clipboard-ingress.py AppearanceProfile.js
     ApplicationsCenter.qml package-browser.py DisplayCenter.qml display-trial.py InputCenter.qml input-profile.py
-    OziroPalette.qml
+    OziroPalette.qml OziroSelect.qml OziroTextField.qml
     NotificationBackend.qml NotificationCenter.qml NotificationToast.qml session-candidate.kdl
     runtime-files.sh shell.qml
 )

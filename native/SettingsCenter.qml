@@ -55,9 +55,9 @@ FloatingWindow {
                     Image { source: Qt.resolvedUrl("oziro-mark.svg"); Layout.preferredWidth: 24; Layout.preferredHeight: 24; sourceSize.width: 32; sourceSize.height: 32 }
                     Text { Layout.fillWidth: true; text: win.title; color: win.prefs.foreground; font.pixelSize: 17; font.weight: Font.DemiBold }
                 }
-                TextField {
+                OziroTextField {
                     id: search
-                    palette: OziroPalette { prefs: win.prefs }
+                    prefs: win.prefs
                     Layout.fillWidth: true
                     placeholderText: win.local("Search settings", "جست‌وجوی تنظیمات")
                     Accessible.name: placeholderText

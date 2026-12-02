@@ -50,6 +50,17 @@ ShellPopup {
     }
 
     Rectangle {
+        palette {
+            base: win.prefs.cardColor
+            button: win.prefs.cardColor
+            buttonText: win.prefs.foreground
+            text: win.prefs.foreground
+            highlight: win.prefs.accent
+            disabled.base: win.prefs.popupColor
+            disabled.button: win.prefs.popupColor
+            disabled.text: win.prefs.muted
+            disabled.buttonText: win.prefs.muted
+        }
         x: win.bodyX; y: win.bodyY; width: win.bodyWidth; height: win.bodyHeight
         color: win.prefs.popupColor; border.color: win.prefs.outline; radius: 16
         focus: true
@@ -74,8 +85,8 @@ ShellPopup {
                     width: scroll.availableWidth; spacing: 6
                     enabled: win.canChange && !worker.running
                     SectionLabel { prefs: win.prefs; label: qsTr("KEYBOARD") }
-                    ComboBox {
-                        palette: OziroPalette { prefs: win.prefs }
+                    OziroSelect {
+                        prefs: win.prefs
                         Accessible.name: qsTr("Keyboard layout")
                         Layout.fillWidth: true
                         model: [
@@ -91,7 +102,6 @@ ShellPopup {
                         Layout.fillWidth: true
                         Text { Layout.fillWidth: true; color: win.prefs.foreground; text: qsTr("Repeat delay · ms") }
                         SpinBox {
-                            palette: OziroPalette { prefs: win.prefs }
                             Accessible.name: qsTr("Repeat delay in milliseconds")
                             from: 100; to: 1500; stepSize: 25; editable: true
                             value: win.profile ? win.profile.repeatDelay : 600
@@ -102,7 +112,6 @@ ShellPopup {
                         Layout.fillWidth: true
                         Text { Layout.fillWidth: true; color: win.prefs.foreground; text: qsTr("Repeat rate · keys/s") }
                         SpinBox {
-                            palette: OziroPalette { prefs: win.prefs }
                             Accessible.name: qsTr("Repeat rate")
                             from: 5; to: 65; editable: true
                             value: win.profile ? win.profile.repeatRate : 25
@@ -118,7 +127,6 @@ ShellPopup {
                             Layout.fillWidth: true
                             Text { Layout.fillWidth: true; text: setting.modelData[1]; color: win.prefs.foreground }
                             Switch {
-                                palette: OziroPalette { prefs: win.prefs }
                                 Accessible.name: setting.modelData[1]
                                 checked: !!(win.profile && win.profile[setting.modelData[0]])
                                 onToggled: win.setValue(setting.modelData[0], checked)
