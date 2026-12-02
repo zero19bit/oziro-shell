@@ -25,6 +25,12 @@ bash packaging/archiso/boot-test.sh ./iso-output ./vm-evidence
 
 The ISO has an Oziro live desktop entry and a BIOS recovery-console entry. Both use an unprivileged ephemeral account. The profile keeps the baseline kernel and disables the inherited cloud and SSH services. The default live session uses temporary Oziro state and preview hardware guards.
 
+## GitHub preview publication
+
+The [verified preview build](https://github.com/zero19bit/oziro-shell/commit/e0697c64dfcee7fe8c241ecd6c124c2ea832db48) is pinned in `packaging/arch/release-preview.json`. GitHub Actions built the package, verified its provenance and obtained native Wayland captures. GitHub rejected release creation with HTTP 403 because its workflow token cannot create a tag for this tree's additional workflow files. The downloadable package and captures remain available in the linked runs.
+
+An authorized maintainer can create the lightweight tag named in the manifest at its exact commit and rerun **Publish a verified Oziro festival preview**. The job checks the tag, source SHA, run conclusions, package checksum and provenance before publishing. [GitHub release API permission](https://docs.github.com/en/rest/releases/releases#create-a-release)
+
 ## Installation framework decision
 
 Archinstall is the closest fit for a future supported Arch installer. It already handles network prerequisites, user creation, disk selection, bootloaders and installation logs. Using it from official Arch media in a disposable VM avoids implementing separate disk partitioning. The Oziro ISO remains a live evaluation image, and its installation path starts with an existing Arch system. A guided disk installer, install-log qualification and official distribution signing remain release work. [Archinstall documentation](https://archinstall.archlinux.page/) · [Archiso guidance](https://wiki.archlinux.org/title/Archiso)

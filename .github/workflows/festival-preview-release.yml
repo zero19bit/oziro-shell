@@ -3,7 +3,7 @@ name: Publish a verified Oziro festival preview
 on:
   push:
     branches: [festival-full]
-    paths: ['packaging/arch/release-preview.json']
+    paths: ['packaging/arch/release-preview.json', '.github/workflows/festival-preview-release.yml']
 
 permissions:
   actions: read
@@ -45,6 +45,13 @@ jobs:
               echo "Release already published. Use a new preview version for a different source."
               exit 0
           fi
+          # GitHub requires Workflows:write to create a tag for this non-default
+          # tree. The Actions token publishes an existing exact tag only.
+          if ! tag_ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag"); then
+              echo "::error::A repository maintainer must create the lightweight tag $tag at $commit before publication."
+              exit 1
+          fi
+          jq -e --arg sha "$commit" '.object.type == "commit" and .object.sha == $sha' <<< "$tag_ref" >/dev/null
           area=$(mktemp -d)
           trap 'rm -rf -- "$area"' EXIT
           gh run download "$package" --repo "$GITHUB_REPOSITORY" -n oziro-arch-package -D "$area/package"
@@ -69,7 +76,7 @@ jobs:
               printf '[Wayland evidence](https://github.com/%s/actions/runs/%s) · [Arch build and attestation](https://github.com/%s/actions/runs/%s)\n' \
                   "$GITHUB_REPOSITORY" "$wayland" "$GITHUB_REPOSITORY" "$package"
           } >> "$area/release.md"
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$commit" \
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Oziro Harekat Festival Full Preview" --prerelease --notes-file "$area/release.md" \
             "$area/package/"*.pkg.tar.zst "$area/package/SHA256SUMS" "$area/package/source-commit.txt" \
             "$area/oziro-wayland-evidence.zip"
