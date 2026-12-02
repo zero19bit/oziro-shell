@@ -28,7 +28,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Make the bootable ISO
-        run: bash packaging/archiso/build.sh "$RUNNER_TEMP/oziro-live-image" "$GITHUB_SHA"
+        run: |
+          env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0="$PWD" \
+            bash packaging/archiso/build.sh "$RUNNER_TEMP/oziro-live-image" "$GITHUB_SHA"
       - uses: actions/upload-artifact@v4
         with:
           name: oziro-live-image

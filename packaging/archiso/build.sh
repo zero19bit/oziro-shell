@@ -9,7 +9,14 @@ revision="$(git -C "$repository" rev-parse --verify --end-of-options "${2:-HEAD}
 mkdir -p -- "$1"
 output="$(realpath -- "$1")"
 work="$(mktemp -d)"
-trap 'rm -rf -- "$work"' EXIT
+cleanup() {
+    if findmnt -rn -o TARGET | awk -v prefix="$work/" 'index($0, prefix)==1 {found=1} END {exit !found}'; then
+        printf 'Build mounts still active under %s, leaving the staging directory for recovery\n' "$work" >&2
+    else
+        rm -rf -- "$work"
+    fi
+}
+trap cleanup EXIT
 
 mkdir "$work/source"
 git -C "$repository" archive "$revision" native packaging/archiso | tar -xf - -C "$work/source"
