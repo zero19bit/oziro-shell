@@ -46,3 +46,19 @@ jobs:
         with:
           name: oziro-arch-package
           path: ${{ runner.temp }}/oziro-arch-package
+  attest:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      attestations: write
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: oziro-arch-package
+          path: ${{ runner.temp }}/oziro-arch-package
+      - uses: actions/attest@v4
+        with:
+          subject-path: ${{ runner.temp }}/oziro-arch-package/*.pkg.tar.zst
