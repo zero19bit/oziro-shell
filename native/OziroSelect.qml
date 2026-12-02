@@ -6,6 +6,8 @@ ComboBox {
     required property var prefs
     font.family: prefs.interfaceFont
     font.pixelSize: 12
+    leftPadding: mirrored ? 27 : 8
+    rightPadding: mirrored ? 8 : 27
     palette.button: prefs.cardColor
     palette.buttonText: prefs.foreground
     palette.text: prefs.foreground

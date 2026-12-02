@@ -230,10 +230,6 @@ if [[ "${1:-}" == --inside ]]; then
     sleep 0.45
     screenshot 08-do-not-disturb
 
-    if grep -En 'Failed to load configuration|menu load failed|Binding loop|TypeError:|ReferenceError:|Unable to assign|built against Qt .* updated' "$report/quickshell.log"; then
-        fail 'QML runtime diagnostic'
-    fi
-    if find "$XDG_STATE_HOME" -name '*preferences.json' -print -quit | grep -q .; then fail 'preview persisted preferences'; fi
     [[ "$drag_verified" == 1 ]] || fail 'drag reorders dock pins'
     ipc oziroMenu dismiss
     bash "$native/measure.sh" "$shell_pid" warm-idle 7 | tee -a "$report/performance.txt"
@@ -250,16 +246,22 @@ if [[ "${1:-}" == --inside ]]; then
     host_input mousemove --window "$window" 385 270 click 1
     ipc oziroMenu dismiss
     sleep 0.4
-    host_input mousemove --window "$window" 39 333
+    screenshot dock-left
+    # Reload cleared the temporary pins. The two built-in icons are centered.
+    host_input mousemove --window "$window" 39 389
     tip_visible() { niri msg --json layers | jq -e 'any(.[]; .namespace == "oziro-tooltip")' >/dev/null; }
     eventually tip_visible || fail 'tooltip at the vertical dock'
-    screenshot dock-left
+    screenshot dock-left-tooltip
     before=$(wc -l < "$report/quickshell.log")
     host_input click 1
     left_dock_launched() { tail -n "+$((before + 1))" "$report/quickshell.log" | grep -q 'Oziro menu opened: launcher'; }
     eventually left_dock_launched || fail 'left dock activated the launcher'
     ipc oziroMenu dismiss
     echo 'PASS: Settings moved the dock to the left edge, with hover and launcher activation'
+    if grep -En 'Failed to load configuration|menu load failed|Binding loop|TypeError:|ReferenceError:|Unable to assign|built against Qt .* updated' "$report/quickshell.log"; then
+        fail 'QML runtime diagnostic'
+    fi
+    if find "$XDG_STATE_HOME" -name '*preferences.json' -print -quit | grep -q .; then fail 'preview persisted preferences'; fi
     echo 'PASS: isolated Wayland shell, context click, launcher, dock drag, workspace navigation, menus and notification reload'
     exit 0
 fi

@@ -6,6 +6,8 @@ TextField {
     required property var prefs
     font.family: prefs.interfaceFont
     font.pixelSize: 12
+    leftPadding: 8
+    rightPadding: 8
     color: enabled ? prefs.foreground : prefs.muted
     placeholderTextColor: prefs.muted
     selectionColor: prefs.accent
