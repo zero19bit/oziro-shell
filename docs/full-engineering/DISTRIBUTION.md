@@ -8,9 +8,9 @@ The native Arch package provides the shell, a dedicated Wayland session entry an
 |---|---|
 | `oziro-native-*.pkg.tar.zst` | `packaging/arch/PKGBUILD` and `build.sh`. A regular user runs `makepkg` from a checksummed Git-tree archive. CI checks the payload and session entry and publishes a provenance attestation. |
 | `oziro-live-*.iso` | `packaging/archiso/build.sh` uses Archiso baseline, the 2026-11-01 Arch Archive, a fixed list of upstream packages and the native payload from one commit. It writes the resulting checksum and source commit. |
-| QEMU evidence | `packaging/archiso/boot-test.sh` boots the ISO without a disk or network and waits for Quickshell IPC readiness. The job saves the guest log and framebuffer. |
+| QEMU evidence | `packaging/archiso/boot-test.sh` boots the ISO without a disk or network using virtual GL. It checks the active Niri output, Quickshell layer surfaces and the visible VM window. The job saves the guest log and a framebuffer capture. |
 
-The build is pinned at the package and source level. Independent byte-for-byte reproduction and UEFI boot qualification remain open.
+The build is pinned at the package and source level. Independent byte-for-byte reproduction, the recovery boot, and UEFI boot qualification remain open.
 
 ```bash
 bash packaging/arch/build.sh ./arch-output "$(git rev-parse HEAD)"
@@ -25,11 +25,19 @@ bash packaging/archiso/boot-test.sh ./iso-output ./vm-evidence
 
 The ISO has an Oziro live desktop entry and a BIOS recovery-console entry. Both use an unprivileged ephemeral account. The profile keeps the baseline kernel and disables the inherited cloud and SSH services. The default live session uses temporary Oziro state and preview hardware guards.
 
+CI built and booted the BIOS live path at `4a74389`. The visible test checks the panel, dock and wallpaper on the same virtual output. [Live ISO and digest](https://github.com/zero19bit/oziro-shell/actions/runs/46816447337/artifacts/15573417497) · [QEMU logs and framebuffer](https://github.com/zero19bit/oziro-shell/actions/runs/46816447337/artifacts/15573772309)
+
 ## GitHub preview publication
 
-The [verified preview build](https://github.com/zero19bit/oziro-shell/commit/e0697c64dfcee7fe8c241ecd6c124c2ea832db48) is pinned in `packaging/arch/release-preview.json`. GitHub Actions built the package, verified its provenance and obtained native Wayland captures. GitHub rejected release creation with HTTP 403 because its workflow token cannot create a tag for this tree's additional workflow files. The downloadable package and captures remain available in the linked runs.
+The verified preview at `a78e5ed` is pinned in `packaging/arch/release-preview.json`. GitHub Actions built the package, verified its signed provenance and obtained native Wayland captures. GitHub rejected release creation with HTTP 403 because its workflow token cannot create a tag for this tree's additional workflow files. The package and captures remain available as Actions artifacts. [Verified source](https://github.com/zero19bit/oziro-shell/commit/a78e5edf89aac2f06fe5ff8846e653d629d76fd9) · [Publication status](https://github.com/zero19bit/oziro-shell/actions/runs/46817280788)
 
 An authorized maintainer can create the lightweight tag named in the manifest at its exact commit and rerun **Publish a verified Oziro festival preview**. The job checks the tag, source SHA, run conclusions, package checksum and provenance before publishing. [GitHub release API permission](https://docs.github.com/en/rest/releases/releases#create-a-release)
+
+```bash
+git fetch origin festival-full
+git tag v0.9.27-festival-full-preview.1 a78e5edf89aac2f06fe5ff8846e653d629d76fd9
+git push origin refs/tags/v0.9.27-festival-full-preview.1
+```
 
 ## Installation framework decision
 

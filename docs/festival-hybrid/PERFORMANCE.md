@@ -21,6 +21,24 @@ The runs are separate hosted measurements. They quantify the observed process on
 
 This short run observed about 3 MiB more shell PSS with the resource monitor open than in the immediately preceding idle sample. Each stage sampled the Quickshell process. [Raw metrics and capture run](https://github.com/zero19bit/oziro-shell/actions/runs/46812239606)
 
+| Follow-up at `e0697c6` | Readiness or Quickshell PSS | Approximate one-core CPU |
+|---|---:|---:|
+| Cold shell IPC | 240 ms | — |
+| Initial idle | 84.6 MiB average, 84.2–84.6 MiB | 0.00% over 11.1 s |
+| Post-interaction warm idle | 107.0 MiB average | 0.00% over about 6.1 s |
+| System Monitor open | 110.3 MiB average | 0.16% over about 6.1 s |
+
+This measurement uses the same hosted workload and sample intervals. [Source run and raw samples](https://github.com/zero19bit/oziro-shell/actions/runs/46813532731)
+
+| Selected preview `a78e5ed` | Readiness or Quickshell PSS | Approximate one-core CPU |
+|---|---:|---:|
+| Cold shell IPC | 206 ms | — |
+| Initial idle | 85.2 MiB average, 84.8–85.3 MiB | 0.00% over 11.1 s |
+| Post-interaction warm idle | 99.7 MiB average, 99.3–100.2 MiB | 0.00% over 6.1 s |
+| System Monitor open | 102.3 MiB average, 102.1–102.4 MiB | 0.33% over 6.1 s |
+
+These periods are single hosted observations. CPU values below the sampling clock’s resolution may show as 0.00%. [Selected Wayland run and evidence](https://github.com/zero19bit/oziro-shell/actions/runs/46816808649)
+
 System Monitor samples while visible and enumerates processes only on its process page. Power providers and package metadata are queried on demand. Wi-Fi, Bluetooth, audio and workspace data use event sources. Clipboard watching runs only after consent. Quickshell releases most tool instances when their loader closes.
 
 For laptop tests, run the preflight to identify the shell PID. Sample warm idle, open monitor, dock disabled or enabled, one or two active outputs and a long session under identical machine settings. Record separate compositor PSS and process-tree measurements. Thermal and battery outcomes require measured device workloads.
