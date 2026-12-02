@@ -3,11 +3,14 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
+import "AppearanceProfile.js" as Appearance
 
 ShellPopup {
     id: win
     signal openWallpaper()
     signal openSettings()
+    property bool sharing: false
+    property string profileStatus: ""
     menuWidth: Math.min(540, screen ? Math.max(1,screen.width-24) : 540)
     menuHeight: Math.min(760, screen ? Math.max(1,screen.height-win.prefs.popupMargin-36) : 760)
     Rectangle {
@@ -155,7 +158,71 @@ ShellPopup {
                         Chip { prefs: win.prefs; label: "Dock"; selected: win.prefs.dockEnabled; onActivated: win.prefs.dockEnabled = !win.prefs.dockEnabled }
                         Chip { prefs: win.prefs; label: "Reduce effects"; selected: win.prefs.eco; onActivated: win.prefs.selectEnergyMode(win.prefs.eco ? "balanced" : "eco") }
                     }
-                    Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; text: "Appearance reset keeps pinned apps and energy preferences."; color: win.prefs.muted; font.pixelSize: 11 }
+                    SectionLabel { prefs: win.prefs; label: qsTr("TYPOGRAPHY AND COMPONENTS") }
+                    Flow {
+                        Layout.fillWidth: true; spacing: 6
+                        Repeater {
+                            model: [["system", qsTr("System font")], ["sans", qsTr("Sans")], ["serif", qsTr("Serif")], ["mono", qsTr("Monospace")]]
+                            Chip {
+                                required property var modelData
+                                prefs: win.prefs; label: modelData[1]
+                                selected: win.prefs.appearanceFont === modelData[0]
+                                onActivated: win.prefs.appearanceFont = modelData[0]
+                            }
+                        }
+                    }
+                    Flow {
+                        Layout.fillWidth: true; spacing: 6
+                        Chip { prefs: win.prefs; label: qsTr("Rounded controls"); selected: win.prefs.componentStyle === "rounded"; onActivated: win.prefs.componentStyle = "rounded" }
+                        Chip { prefs: win.prefs; label: qsTr("Tighter corners"); selected: win.prefs.componentStyle === "compact"; onActivated: win.prefs.componentStyle = "compact" }
+                    }
+                    SectionLabel { prefs: win.prefs; label: qsTr("SHARE THEME") }
+                    Flow {
+                        Layout.fillWidth: true; spacing: 6
+                        Chip {
+                            prefs: win.prefs; label: qsTr("Export JSON")
+                            onActivated: {
+                                profile.text = Appearance.encode(win.prefs.theme, win.prefs.customAccent,
+                                    win.prefs.appearanceFont, win.prefs.componentStyle, win.prefs.wallpaper);
+                                win.sharing = true;
+                                win.profileStatus = qsTr("The exported theme uses only bundled or solid backgrounds.");
+                            }
+                        }
+                        Chip {
+                            prefs: win.prefs; label: qsTr("Paste or edit JSON")
+                            onActivated: { win.sharing = true; profile.forceActiveFocus(); }
+                        }
+                        Chip {
+                            prefs: win.prefs; label: qsTr("Copy JSON")
+                            enabled: win.sharing && Appearance.parse(profile.text) !== null
+                            onActivated: { Quickshell.clipboardText = profile.text; win.profileStatus = qsTr("Theme copied"); }
+                        }
+                    }
+                    TextArea {
+                        id: profile
+                        visible: win.sharing
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 116
+                        placeholderText: qsTr("Paste a version 1 Oziro theme")
+                        Accessible.name: placeholderText
+                        selectByMouse: true
+                        wrapMode: TextArea.WrapAnywhere
+                        color: win.prefs.foreground
+                        font.family: "Monospace"
+                        onTextChanged: if (length > 4096) remove(4096, length)
+                        background: Rectangle { radius: 7; color: win.prefs.cardColor; border.color: win.prefs.outline }
+                    }
+                    RowLayout {
+                        visible: win.sharing
+                        Layout.fillWidth: true
+                        Text { Layout.fillWidth: true; text: win.profileStatus; wrapMode: Text.WordWrap; color: win.prefs.muted; font.pixelSize: 12 }
+                        Chip {
+                            prefs: win.prefs; label: qsTr("Apply theme")
+                            enabled: profile.length > 0
+                            onActivated: win.profileStatus = win.prefs.importAppearance(profile.text)
+                                ? qsTr("Theme applied") : qsTr("This theme contains unsupported values")
+                        }
+                    }
                 }
             }
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: win.prefs.outline }

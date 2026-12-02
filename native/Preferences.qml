@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "WidgetRegistry.js" as Registry
 import "WallpaperPolicy.js" as WallpaperPolicy
+import "AppearanceProfile.js" as Appearance
 
 Scope {
     id: prefs
@@ -41,6 +42,8 @@ Scope {
     property bool clock24Hour: true
     property bool quietNotifications: false
     property string interfaceLanguage: "system"
+    property string appearanceFont: "system"
+    property string componentStyle: "rounded"
     property bool completedWelcome: false
     property bool freshInstall: false
     property bool resettingAppearance: false
@@ -53,8 +56,23 @@ Scope {
         dockMagnification = true;
         layoutMode = "top";
         clock24Hour = true;
+        appearanceFont = "system";
+        componentStyle = "rounded";
         resettingAppearance = false;
         save();
+    }
+    function importAppearance(text) {
+        const draft = Appearance.parse(text);
+        if (!draft) return false;
+        resettingAppearance = true;
+        theme = draft.theme;
+        customAccent = draft.accent.toLowerCase();
+        appearanceFont = draft.font;
+        componentStyle = draft.style;
+        wallpaper = WallpaperPolicy.normalize(Object.assign({}, draft.wallpaper, {layer: wallpaper.layer}));
+        resettingAppearance = false;
+        save();
+        return true;
     }
     function boundedInt(value, fallback, min, max) {
         return typeof value === "number" && Number.isFinite(value) ? Math.max(min, Math.min(max, Math.round(value))) : fallback;
@@ -107,6 +125,8 @@ Scope {
                 if (typeof data.clock24Hour === "boolean") clock24Hour = data.clock24Hour;
                 if (typeof data.quietNotifications === "boolean") quietNotifications = data.quietNotifications;
                 if (["system", "en", "fa"].includes(data.interfaceLanguage)) interfaceLanguage = data.interfaceLanguage;
+                if (Appearance.fonts.includes(data.appearanceFont)) appearanceFont = data.appearanceFont;
+                if (Appearance.styles.includes(data.componentStyle)) componentStyle = data.componentStyle;
                 if (typeof data.completedWelcome === "boolean") completedWelcome = data.completedWelcome;
                 if (["adaptive","balanced","eco"].includes(data.energyMode)) energyMode = data.energyMode;
                 if (typeof data.suspendDockOnBattery === "boolean") suspendDockOnBattery = data.suspendDockOnBattery;
@@ -135,6 +155,7 @@ Scope {
             customAccent: customAccent, panelHeight: panelHeight,
             dockIconSize: dockIconSize, clock24Hour: clock24Hour, quietNotifications: quietNotifications,
             interfaceLanguage: interfaceLanguage, completedWelcome: completedWelcome,
+            appearanceFont: appearanceFont, componentStyle: componentStyle,
             widgetExtensions: widgetExtensions, enabledWidgets: enabledWidgets,
             wallpaper: wallpaper
         }, null, 2) + "\n");
@@ -155,6 +176,8 @@ Scope {
     onQuietNotificationsChanged: save()
     onInterfaceLanguageChanged: save()
     onCompletedWelcomeChanged: save()
+    onAppearanceFontChanged: save()
+    onComponentStyleChanged: save()
     FileView {
         id: file
         path: Quickshell.env("OZIRO_NESTED_PREVIEW") === "1" ? "" : prefs.settingsPath

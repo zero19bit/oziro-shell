@@ -83,6 +83,20 @@ test('settings directory searches both languages and keeps all sections accessib
     assert.equal(directory.title('Appearance', true), 'ظاهر');
 });
 
+test('portable themes round trip without local file paths or executable settings', () => {
+    const model = loadModel('AppearanceProfile.js');
+    const text = model.encode('cyber', '#9bd0c3', 'serif', 'compact',
+        {enabled: true, mode: 'image', path: '/home/user/photo.png', color: '#102629', preset: 'auto', fit: 'cover'});
+    const profile = model.parse(text);
+    assert.ok(profile);
+    assert.equal(profile.font, 'serif');
+    assert.equal(profile.wallpaper.mode, 'solid');
+    assert.equal(profile.wallpaper.path, undefined);
+    assert.equal(model.parse(JSON.stringify({...profile, script: 'anything'})), null);
+    assert.equal(model.parse(JSON.stringify({...profile, wallpaper: {...profile.wallpaper, mode: 'https://example.test'}})), null);
+    assert.equal(model.parse(' '.repeat(4100)), null);
+});
+
 for (const filename of ['DockMotion.js', 'EnergyPolicy.js', 'ThemeIdentity.js', 'WallpaperPolicy.js', 'WidgetRegistry.js', 'WindowModel.js']) {
     test(`${filename} self-test`, () => {
         const report = loadModel(filename).selfTest();

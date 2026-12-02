@@ -12,7 +12,7 @@ AbstractButton {
     implicitHeight: 32
     Accessible.name: label
     background: Rectangle {
-        radius: chip.prefs.theme === "minimal" ? 4 : 7
+        radius: chip.prefs.theme === "minimal" || chip.prefs.componentStyle === "compact" ? 4 : 7
         color: chip.selected ? chip.prefs.accent : chip.hovered || chip.activeFocus ? chip.prefs.hoverColor : "transparent"
         border.color: chip.selected || chip.activeFocus ? chip.prefs.accent : chip.prefs.outline
         border.width: chip.activeFocus ? 2 : chip.prefs.theme === "glass" && !chip.selected ? 0 : 1
@@ -26,6 +26,7 @@ AbstractButton {
         verticalAlignment: Text.AlignVCenter
         color: !chip.enabled ? chip.prefs.muted : chip.selected ? chip.prefs.selectedText : chip.prefs.foreground
         font.pixelSize: 12
+        font.family: chip.prefs.interfaceFont
         font.weight: Font.Medium
         opacity: chip.enabled ? 1 : 0.65
     }

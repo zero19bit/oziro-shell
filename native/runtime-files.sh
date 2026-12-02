@@ -16,7 +16,7 @@ oziro_runtime_files=(
     energy-status.sh power-sample.sh SystemControls.qml system-controls.sh power-provider.py
     PowerDetails.qml WorkspacesCenter.qml ActivityGraph.qml MonitorModel.js SettingsDirectory.js
     AudioCenter.qml session-supervisor.sh ScreenshotCenter.qml screenshot-capture.py
-    WelcomeCenter.qml ClipboardCenter.qml ClipboardBackend.qml clipboard-ingress.py
+    WelcomeCenter.qml ClipboardCenter.qml ClipboardBackend.qml clipboard-ingress.py AppearanceProfile.js
     NotificationBackend.qml NotificationCenter.qml NotificationToast.qml session-candidate.kdl
     runtime-files.sh shell.qml
 )

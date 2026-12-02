@@ -14,7 +14,7 @@ AbstractButton {
     implicitHeight: 33
     implicitWidth: caption.implicitWidth + 28
     background: Rectangle {
-        radius: 6
+        radius: row.prefs.componentStyle === "compact" ? 3 : 6
         color: row.selected ? Qt.rgba(row.prefs.accent.r,row.prefs.accent.g,row.prefs.accent.b,0.20) : row.hovered || row.activeFocus ? row.prefs.hoverColor : "transparent"
         border.width: row.activeFocus ? 1 : 0
         border.color: row.prefs.accent
@@ -28,6 +28,7 @@ AbstractButton {
             color: !row.enabled ? row.prefs.muted : row.selected ? row.prefs.accent : row.prefs.foreground
             opacity: row.enabled ? 1 : 0.55
             font.pixelSize: 13; font.weight: row.selected ? Font.DemiBold : Font.Normal
+            font.family: row.prefs.interfaceFont
             elide: Text.ElideRight
             verticalAlignment: Text.AlignVCenter
         }

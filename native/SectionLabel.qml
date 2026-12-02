@@ -12,6 +12,7 @@ RowLayout {
         textFormat: Text.PlainText
         color: section.prefs.muted
         font.pixelSize: 11
+        font.family: section.prefs.interfaceFont
         font.weight: Font.DemiBold
         font.letterSpacing: 0.8
     }

@@ -211,6 +211,11 @@ ShellRoot {
     property alias quietNotifications: settings.quietNotifications
     property alias interfaceLanguage: settings.interfaceLanguage
     property alias completedWelcome: settings.completedWelcome
+    property alias appearanceFont: settings.appearanceFont
+    property alias componentStyle: settings.componentStyle
+    readonly property string interfaceFont: ({sans: "Sans Serif", serif: "Serif", mono: "Monospace"})[appearanceFont]
+        || (Qt.application.font ? Qt.application.font.family : "Sans Serif")
+    function importAppearance(text) { return settings.importAppearance(text); }
     readonly property bool persianInterface: interfaceLanguage === "fa"
         || (interfaceLanguage === "system" && Qt.locale().name.toLowerCase().startsWith("fa"))
     property int openMenuCount: 0

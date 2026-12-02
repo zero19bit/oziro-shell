@@ -250,7 +250,7 @@ bash "$native/audit-check.sh" | tee "$report/audit.txt"
 python -B -m unittest discover -s "$native/tests" -p 'test_*.py' 2>&1 | tee "$report/python-tests.txt"
 node --test "$native/tests/desktop-models.test.cjs" | tee "$report/js-tests.txt"
 mkdir -- "$work/preferences-config"
-cp -- "$native"/{Preferences.qml,WallpaperPolicy.js,WidgetRegistry.js} "$work/preferences-config/"
+cp -- "$native"/{Preferences.qml,WallpaperPolicy.js,WidgetRegistry.js,AppearanceProfile.js} "$work/preferences-config/"
 cp -- "$native/tests/preferences-test.qml" "$work/preferences-config/shell.qml"
 for phase in write read; do
     env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software OZIRO_NESTED_PREVIEW=0 OZIRO_LOGIN_SESSION=0 \
