@@ -1,0 +1,30 @@
+# Oziro distribution engineering
+
+The native Arch package provides the shell, a dedicated Wayland session entry and a bounded session supervisor. Official packages supply the kernel, compositor, audio stack, input and desktop services. The lab ISO starts Oziro under a restricted live account without requiring an installed disk.
+
+## Build outputs
+
+| Output | Source and verification |
+|---|---|
+| `oziro-native-*.pkg.tar.zst` | `packaging/arch/PKGBUILD` and `build.sh`. A regular user runs `makepkg` from a checksummed Git-tree archive. CI checks the payload and session entry and publishes a provenance attestation. |
+| `oziro-live-*.iso` | `packaging/archiso/build.sh` uses Archiso baseline, the 2026-11-01 Arch Archive, a fixed list of upstream packages and the native payload from one commit. It writes the resulting checksum and source commit. |
+| QEMU evidence | `packaging/archiso/boot-test.sh` boots the ISO without a disk or network and waits for Quickshell IPC readiness. The job saves the guest log and framebuffer. |
+
+The build is pinned at the package and source level. Independent byte-for-byte reproduction and UEFI boot qualification remain open.
+
+```bash
+bash packaging/arch/build.sh ./arch-output "$(git rev-parse HEAD)"
+```
+
+For the ISO, use a dedicated disposable Arch build VM with Archiso, GRUB, Niri and Git. The build tool needs privileges inside the VM for image mount and assembly. The output path is an ordinary directory inside that VM.
+
+```bash
+sudo bash packaging/archiso/build.sh ./iso-output "$(git rev-parse HEAD)"
+bash packaging/archiso/boot-test.sh ./iso-output ./vm-evidence
+```
+
+The ISO has an Oziro live desktop entry and a BIOS recovery-console entry. Both use an unprivileged ephemeral account. The profile keeps the baseline kernel and disables the inherited cloud and SSH services. The default live session uses temporary Oziro state and preview hardware guards.
+
+## Installation framework decision
+
+Archinstall is the closest fit for a future supported Arch installer. It already handles network prerequisites, user creation, disk selection, bootloaders and installation logs. Using it from official Arch media in a disposable VM avoids implementing separate disk partitioning. The Oziro ISO remains a live evaluation image, and its installation path starts with an existing Arch system. A guided disk installer, install-log qualification and official distribution signing remain release work. [Archinstall documentation](https://archinstall.archlinux.page/) · [Archiso guidance](https://wiki.archlinux.org/title/Archiso)

@@ -1,8 +1,8 @@
 # Oziro Desktop
 
-**Harekat Festival edition:** [setup, evidence and demo](docs/festival-showcase/README.md) for `festival-showcase`.
+**Harekat Festival Full preview** · [setup, evidence and demo](docs/festival-hybrid/README.md) on `festival-full`.
 
-The festival runtime lives in `native/` and uses QML, Quickshell and Niri. For earlier native milestones, see the [native v2 handbook](docs/native-v2/README.md) and [native runtime notes](native/README.md).
+The festival runtime lives in `native/` and uses QML, Quickshell and Niri. See the [Full engineering handbook](docs/full-engineering/README.md) for the architecture, current preview status and acceptance gates. Earlier milestones remain in the [native v2 handbook](docs/native-v2/README.md) and [festival showcase](docs/festival-showcase/README.md).
 
 ## Earlier React and Rust implementation
 

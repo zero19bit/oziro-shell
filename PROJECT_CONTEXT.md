@@ -3,7 +3,7 @@ Project Context and Development Status
 
 ## Active festival edition
 
-The `festival-showcase` branch builds the native `native/` QML shell on Niri and Quickshell 0.3.2 for the University of Tabriz Harekat Festival. Start with the [festival handbook](docs/festival-showcase/README.md) for the architecture, setup, test evidence and demonstration. The React, Rust and GTK information below describes the earlier implementation.
+The `festival-full` branch extends the native `native/` QML shell on Niri 26.04 and Quickshell 0.3.2 for the University of Tabriz Harekat Festival. The [engineering handbook](docs/full-engineering/README.md) covers the branch audit, modular provider decisions, workspaces, input and display settings, first-party tools, packaging, verification and the remaining acceptance gates. The React, Rust and GTK information below describes the earlier implementation.
 
 ## 1. Vision
 
