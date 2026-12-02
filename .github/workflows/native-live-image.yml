@@ -1,0 +1,59 @@
+name: Oziro live image
+
+on:
+  push:
+    branches: [festival-full]
+    paths: ['packaging/archiso/**', '.github/workflows/native-live-image.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:base
+      options: --privileged
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Install build tools in disposable Arch container
+        run: |
+          printf '%s\n' 'Server = https://archive.archlinux.org/repos/2026/11/01/$repo/os/$arch' > /etc/pacman.d/mirrorlist
+          pacman -Syyuu --needed --noconfirm archiso git grub niri
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Make the bootable ISO
+        run: bash packaging/archiso/build.sh "$RUNNER_TEMP/oziro-live-image" "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oziro-live-image
+          path: ${{ runner.temp }}/oziro-live-image
+          compression-level: 0
+  boot:
+    needs: image
+    runs-on: ubuntu-latest
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: oziro-live-image
+          path: ${{ runner.temp }}/oziro-live-image
+      - name: Install QEMU in the disposable runner
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86
+      - name: Boot the ISO without a disk or network
+        run: bash packaging/archiso/boot-test.sh "$RUNNER_TEMP/oziro-live-image" "$RUNNER_TEMP/oziro-vm"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oziro-live-vm-evidence
+          path: ${{ runner.temp }}/oziro-vm
